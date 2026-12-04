@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>لوحة تحكم المدير</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <style>
 :root{--bg:#0a1628;--card:#122340;--card2:#1a3052;--tx:#e8f1fa;--mu:#8fa6c2;--ac:#22c3d6;--ok:#2ecc8f;--bad:#ef5b6b;--bd:#244067}
 [data-theme=light]{--bg:#eef5fb;--card:#fff;--card2:#e3eef8;--tx:#0e2238;--mu:#587290;--ac:#0b8fa3;--ok:#13a56b;--bad:#d63b4c;--bd:#c9dbec}
@@ -13,6 +16,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;border-radius:10px;padding:8px 14px;background:var(--card2);display:inline-flex;align-items:center;gap:6px;justify-content:center}
 button.pri{background:var(--ac);color:#04202a;font-weight:700}
 button.danger{background:var(--bad);color:#fff}
+button:disabled{opacity:.6;cursor:not-allowed}
 header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:5}
 header h1{font-size:1.05rem}
 main{max-width:900px;margin:auto;padding:16px}
@@ -35,15 +39,18 @@ textarea{min-height:80px;resize:vertical}
 #modal{position:fixed;inset:0;background:rgba(3,10,20,.8);display:none;align-items:center;justify-content:center;padding:12px;z-index:20}
 #modal.open{display:flex}
 .ic{flex:none}
+#loader{text-align:center;margin-top:20vh;color:var(--mu)}
 </style>
 </head>
 <body>
+
+<div id="loader">جاري التحقق من صلاحية المدير...</div>
 
 <div id="auth" class="hide">
   <div class="card">
     <h2 style="text-align:center">لوحة تحكم المدير</h2>
     <p class="small" style="text-align:center">منصة التقانة الأحيائية</p>
-    <label for="inUser">المعرف (Username)</label><input id="inUser" dir="ltr" autocapitalize="none" autocomplete="off">
+    <label for="inUser">المعرف (Username)</label><input id="inUser" dir="ltr" autocapitalize="none" autocomplete="off" placeholder="admin">
     <label for="inPass">كلمة السر</label><input id="inPass" type="password" dir="ltr">
     <div class="err" id="authErr"></div>
     <button class="pri" id="loginBtn" style="width:100%">دخول</button>
@@ -144,42 +151,103 @@ textarea{min-height:80px;resize:vertical}
 <div id="modal"><div class="card" style="max-width:380px;width:100%;margin:0"><p id="modalText"></p><div class="row" style="margin-top:14px"><button class="danger" id="modalOk">تأكيد الحذف</button><button id="modalNo">إلغاء</button></div></div></div>
 
 <script>
-/* ===== إعدادات الربط مع Firebase ===== */
-const USE_MOCK_BACKEND = true; // غيّرها إلى false بعد ربط Firebase
-const MOCK_ADMIN = {username:'admin', password:'admin123'};
+/* ===== 1) تهيئة Firebase ===== */
+const firebaseConfig = {
+  apiKey: "AIzaSyD8E6NztkoRrspcCCD89PFt8LAWCFptBhM",
+  authDomain: "colege100.firebaseapp.com",
+  projectId: "colege100",
+  storageBucket: "colege100.firebasestorage.app",
+  messagingSenderId: "286664324995",
+  appId: "1:286664324995:web:c7eb3fcac8a3410d5c68b6"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+const ADMIN_EMAIL = 'admin@colege100.app';
+const toAdminEmail = u => u.includes('@') ? u.toLowerCase() : (u.toLowerCase() + '@colege100.app');
 
 const AdminAPI = {
-  _g(c){ try{return JSON.parse(localStorage.getItem('bio_'+c))||[]}catch(e){return[]} },
-  _s(c,v){ localStorage.setItem('bio_'+c, JSON.stringify(v)); },
-  _upsert(c,item){ const a=this._g(c),i=a.findIndex(x=>x.id===item.id); i>=0?a[i]=item:a.push(item); this._s(c,a); return item; },
-  _del(c,id){ this._s(c,this._g(c).filter(x=>x.id!==id)); },
-  async signIn(u,p){
-    if(u!==MOCK_ADMIN.username||p!==MOCK_ADMIN.password) throw new Error('المعرف أو كلمة السر غير صحيحة');
-    localStorage.setItem('bio_admin_session',u); return {username:u}; },
-  signOut(){ localStorage.removeItem('bio_admin_session'); },
-  current(){ return localStorage.getItem('bio_admin_session'); },
-
-  // lectures: {id, subjectId, side, num, title}
-  async listLectures(){ return this._g('lectures'); },
-  async saveLecture(l){ return this._upsert('lectures',l); },
-  async deleteLecture(id){
-    const lec=this._g('lectures').find(x=>x.id===id);
-    this._del('lectures',id);
-    if(lec){
-      const remQs=this._g('questions').filter(q=>!((q.lectureId&&q.lectureId===id)||(!q.lectureId&&q.subjectId===lec.subjectId&&q.side===lec.side&&Number(q.lectureNum)===Number(lec.num))));
-      this._s('questions',remQs);
+  async signIn(u, p){
+    const email = toAdminEmail(u);
+    if(email !== ADMIN_EMAIL) throw new Error('هذا الحساب لا يملك صلاحية المدير');
+    try{
+      await auth.signInWithEmailAndPassword(email, p);
+    }catch(e){
+      if(e.code==='auth/network-request-failed') throw new Error('تحقق من اتصالك بالإنترنت');
+      throw new Error('المعرف أو كلمة السر غير صحيحة');
     }
   },
+  signOut(){ return auth.signOut(); },
 
-  // questions: {id, subjectId, side, lectureId, lectureNum, type, q, options, answer, exp}
-  async listQuestions(){ return this._g('questions'); },
-  async saveQuestion(q){ return this._upsert('questions',q); },
-  async deleteQuestion(id){ return this._del('questions',id); },
+  async listLectures(){
+    const snap = await db.collection('lectures').get();
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  },
+  async saveLecture(l){
+    await db.collection('lectures').doc(l.id).set({
+      subjectId: l.subjectId,
+      side: l.side,
+      num: Number(l.num),
+      title: l.title
+    });
+    return l;
+  },
+  async deleteLecture(id){
+    const lecDoc = await db.collection('lectures').doc(id).get();
+    const lec = lecDoc.exists ? lecDoc.data() : null;
+    const batch = db.batch();
+    batch.delete(db.collection('lectures').doc(id));
+    if(lec){
+      const qsSnap = await db.collection('questions').where('subjectId', '==', lec.subjectId).get();
+      qsSnap.docs.forEach(d => {
+        const q = d.data();
+        if(q.side === lec.side && ((q.lectureId && q.lectureId === id) || (!q.lectureId && Number(q.lectureNum) === Number(lec.num)))){
+          batch.delete(d.ref);
+        }
+      });
+    }
+    await batch.commit();
+  },
 
-  // exam_schedules: {id, subjectId, side, kind, date}
-  async listExams(){ return this._g('exam_schedules'); },
-  async saveExam(e){ return this._upsert('exam_schedules',e); },
-  async deleteExam(id){ return this._del('exam_schedules',id); }
+  async listQuestions(){
+    const snap = await db.collection('questions').get();
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  },
+  async saveQuestion(q){
+    await db.collection('questions').doc(q.id).set({
+      subjectId: q.subjectId,
+      side: q.side,
+      lectureId: q.lectureId,
+      lectureNum: Number(q.lectureNum),
+      type: q.type,
+      q: q.q,
+      options: q.type === 'mcq' ? q.options : null,
+      answer: q.answer,
+      exp: q.exp || ''
+    });
+    return q;
+  },
+  async deleteQuestion(id){
+    await db.collection('questions').doc(id).delete();
+  },
+
+  async listExams(){
+    const snap = await db.collection('exam_schedules').get();
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  },
+  async saveExam(e){
+    await db.collection('exam_schedules').doc(e.id).set({
+      subjectId: e.subjectId,
+      side: e.side,
+      kind: e.kind,
+      date: e.date
+    });
+    return e;
+  },
+  async deleteExam(id){
+    await db.collection('exam_schedules').doc(id).delete();
+  }
 };
 
 /* ===== ثوابت وأدوات ===== */
@@ -197,9 +265,14 @@ let editL=null, editQ=null, editE=null, pendingDel=null;
 
 /* ===== الدخول والثيم ===== */
 $('#loginBtn').onclick=async()=>{
-  try{ await AdminAPI.signIn($('#inUser').value.trim(),$('#inPass').value); boot(); }
-  catch(e){ $('#authErr').textContent=e.message; } };
-$('#logoutBtn').onclick=()=>{ AdminAPI.signOut(); boot(); };
+  const btn=$('#loginBtn');
+  try{
+    btn.disabled=true; $('#authErr').textContent='';
+    await AdminAPI.signIn($('#inUser').value.trim(),$('#inPass').value);
+  }catch(e){ $('#authErr').textContent=e.message; }
+  finally{ btn.disabled=false; }
+};
+$('#logoutBtn').onclick=()=>AdminAPI.signOut();
 function setTheme(t){ document.documentElement.dataset.theme=t; $('#themeBtn').innerHTML=t=='dark'?IC.moon:IC.sun; try{localStorage.setItem('bio_theme',t)}catch(e){} }
 $('#themeBtn').onclick=()=>setTheme(document.documentElement.dataset.theme=='dark'?'light':'dark');
 function showTab(t){
@@ -229,26 +302,35 @@ $('#lSave').onclick=async()=>{
   const subjectId=$('#lSubject').value, side=$('#lSide').value, num=parseInt($('#lNum').value,10);
   const err=m=>{$('#lErr').textContent=m};
   if(!num || num<1) return err('أدخل رقم محاضرة صحيح (1 أو أكثر)');
-  const all=await AdminAPI.listLectures();
-  const dup=all.find(x=>x.subjectId===subjectId && x.side===side && Number(x.num)===num && x.id!==editL);
-  if(dup) return err('يوجد محاضرة بنفس الرقم في هذا القسم مسبقاً');
-  const rawTitle=$('#lTitle').value.trim();
-  const title=rawTitle || ('محاضرة '+num);
-  const id=editL || `${subjectId}-${side[0]}-${Date.now().toString(36)}`;
+  const btn=$('#lSave'); btn.disabled=true;
+  try{
+    const all=await AdminAPI.listLectures();
+    const dup=all.find(x=>x.subjectId===subjectId && x.side===side && Number(x.num)===num && x.id!==editL);
+    if(dup) return err('يوجد محاضرة بنفس الرقم في هذا القسم مسبقاً');
+    const rawTitle=$('#lTitle').value.trim();
+    const title=rawTitle || ('محاضرة '+num);
+    const id=editL || `${subjectId}-${side[0]}-${Date.now().toString(36)}`;
 
-  // تحديث رقم المحاضرة في الأسئلة المرتبطة إذا تغيّر الرقم عند التعديل
-  if(editL){
-    const qs=await AdminAPI.listQuestions();
-    let changed=false;
-    qs.forEach(q=>{ if(q.lectureId===id && Number(q.lectureNum)!==num){ q.lectureNum=num; changed=true; } });
-    if(changed) AdminAPI._s('questions',qs);
-  }
+    if(editL){
+      const qs=await AdminAPI.listQuestions();
+      const batch=db.batch();
+      let changed=false;
+      qs.forEach(q=>{
+        if(q.lectureId===id && Number(q.lectureNum)!==num){
+          batch.update(db.collection('questions').doc(q.id), { lectureNum: num });
+          changed=true;
+        }
+      });
+      if(changed) await batch.commit();
+    }
 
-  await AdminAPI.saveLecture({id, subjectId, side, num, title});
-  await resetLForm();
-  await renderLectures();
-  await syncQLectures();
-  await syncFLectures();
+    await AdminAPI.saveLecture({id, subjectId, side, num, title});
+    await resetLForm();
+    await renderLectures();
+    await syncQLectures();
+    await syncFLectures();
+  }catch(e){ err('فشل الحفظ: '+e.message); }
+  finally{ btn.disabled=false; }
 };
 
 async function renderLectures(){
@@ -294,7 +376,7 @@ async function editLecture(id){
   scrollTo({top:0,behavior:'smooth'});
 }
 
-/* ===== 2) إدارة الأسئلة (مرتبطة بالمحاضرات المضافة فقط) ===== */
+/* ===== 2) إدارة الأسئلة ===== */
 async function syncQLectures(selectedNumOrId){
   const s=$('#qSubject').value, sd=$('#qSide').value;
   const list=(await AdminAPI.listLectures())
@@ -335,15 +417,23 @@ $('#qSave').onclick=async()=>{
   const type=$('#qType').value, q=$('#qText').value.trim(), lecId=$('#qLecture').value, err=m=>{$('#qErr').textContent=m};
   if(!lecId) return err('أضف محاضرة أولاً من تبويب «إدارة المحاضرات»');
   if(!q) return err('اكتب نص السؤال');
-  const lec=(await AdminAPI.listLectures()).find(x=>x.id===lecId);
-  const lecNum=lec?Number(lec.num):1;
-  const item={id:editQ||`${$('#qSubject').value}-${$('#qSide').value[0]}${lecNum}-${Date.now().toString(36)}`,
-    subjectId:$('#qSubject').value, side:$('#qSide').value, lectureId:lecId, lectureNum:lecNum, type, q, exp:$('#qExp').value.trim()};
-  if(type==='mcq'){ item.options=$$('.mcq-opt').map(i=>i.value.trim()); const r=document.querySelector('[name=mcqAns]:checked');
-    if(item.options.some(o=>!o)) return err('اكتب الخيارات الأربعة'); if(!r) return err('حدد الإجابة الصحيحة'); item.answer=+r.value; }
-  if(type==='tf'){ const r=document.querySelector('[name=tfAns]:checked'); if(!r) return err('حدد صح أو خطأ'); item.answer=r.value==='true'; }
-  if(type==='essay'){ item.answer=$('#essayAns').value.trim(); if(!item.answer) return err('اكتب الجواب النموذجي'); }
-  await AdminAPI.saveQuestion(item); resetQForm(); renderQuestions(); renderLectures(); };
+  const btn=$('#qSave'); btn.disabled=true;
+  try{
+    const lec=(await AdminAPI.listLectures()).find(x=>x.id===lecId);
+    const lecNum=lec?Number(lec.num):1;
+    const item={id:editQ||`${$('#qSubject').value}-${$('#qSide').value[0]}${lecNum}-${Date.now().toString(36)}`,
+      subjectId:$('#qSubject').value, side:$('#qSide').value, lectureId:lecId, lectureNum:lecNum, type, q, exp:$('#qExp').value.trim()};
+    if(type==='mcq'){ item.options=$$('.mcq-opt').map(i=>i.value.trim()); const r=document.querySelector('[name=mcqAns]:checked');
+      if(item.options.some(o=>!o)) return err('اكتب الخيارات الأربعة'); if(!r) return err('حدد الإجابة الصحيحة'); item.answer=+r.value; }
+    if(type==='tf'){ const r=document.querySelector('[name=tfAns]:checked'); if(!r) return err('حدد صح أو خطأ'); item.answer=r.value==='true'; }
+    if(type==='essay'){ item.answer=$('#essayAns').value.trim(); if(!item.answer) return err('اكتب الجواب النموذجي'); }
+    await AdminAPI.saveQuestion(item);
+    await resetQForm();
+    await renderQuestions();
+    await renderLectures();
+  }catch(e){ err('فشل حفظ السؤال: '+e.message); }
+  finally{ btn.disabled=false; }
+};
 
 async function renderQuestions(){
   const [s,sd,l]=[$('#fSubject').value,$('#fSide').value,$('#fLecture').value];
@@ -376,8 +466,13 @@ function resetEForm(){ editE=null; $('#eDate').value=''; $('#eErr').textContent=
 $('#eCancel').onclick=resetEForm;
 $('#eSave').onclick=async()=>{
   if(!$('#eDate').value) return $('#eErr').textContent='اختر تاريخ الامتحان';
-  await AdminAPI.saveExam({id:editE||'ex-'+Date.now().toString(36),subjectId:$('#eSubject').value,side:$('#eSide').value,kind:$('#eKind').value,date:$('#eDate').value});
-  resetEForm(); renderExams(); };
+  const btn=$('#eSave'); btn.disabled=true;
+  try{
+    await AdminAPI.saveExam({id:editE||'ex-'+Date.now().toString(36),subjectId:$('#eSubject').value,side:$('#eSide').value,kind:$('#eKind').value,date:$('#eDate').value});
+    resetEForm(); await renderExams();
+  }catch(e){ $('#eErr').textContent='فشل نشر الموعد: '+e.message; }
+  finally{ btn.disabled=false; }
+};
 async function renderExams(){
   const list=(await AdminAPI.listExams()).sort((a,b)=>a.date.localeCompare(b.date));
   $('#eList').innerHTML=list.length?list.map(e=>`<div class="card exam-card" id="e-${e.id}"><b>${subj(e.subjectId)}</b>
@@ -397,21 +492,14 @@ function askDelete(kind,id,qCnt=0){
   $('#modal').classList.add('open');
 }
 $('#modalNo').onclick=()=>$('#modal').classList.remove('open');
-$('#modalOk').onclick=async()=>{ const {kind,id}=pendingDel; $('#modal').classList.remove('open');
-  if(kind==='l'){ await AdminAPI.deleteLecture(id); await resetLForm(); await renderLectures(); await syncQLectures(); await syncFLectures(); renderQuestions(); }
-  else if(kind==='q'){ await AdminAPI.deleteQuestion(id); renderQuestions(); renderLectures(); }
-  else { await AdminAPI.deleteExam(id); renderExams(); } };
+$('#modalOk').onclick=async()=>{
+  const {kind,id}=pendingDel; $('#modal').classList.remove('open');
+  if(kind==='l'){ await AdminAPI.deleteLecture(id); await resetLForm(); await renderLectures(); await syncQLectures(); await syncFLectures(); await renderQuestions(); }
+  else if(kind==='q'){ await AdminAPI.deleteQuestion(id); await renderQuestions(); await renderLectures(); }
+  else { await AdminAPI.deleteExam(id); await renderExams(); }
+};
 
 /* ===== التشغيل ===== */
-async function boot(){
-  const on=!!AdminAPI.current();
-  $('#auth').classList.toggle('hide',on); $('#app').classList.toggle('hide',!on);
-  if(on){
-    await resetLForm(); await renderLectures();
-    await syncFLectures(); await resetQForm(); renderQuestions();
-    resetEForm(); renderExams();
-  }
-}
 $('#logoutBtn').innerHTML=IC.out+'خروج';
 $('#lSubject').innerHTML=opts(SUBJECTS); $('#qSubject').innerHTML=opts(SUBJECTS); $('#eSubject').innerHTML=opts(SUBJECTS);
 $('#flSubject').innerHTML=opts(SUBJECTS,true); $('#fSubject').innerHTML=opts(SUBJECTS,true);
@@ -420,7 +508,21 @@ $('#fSubject').onchange=async()=>{ await syncFLectures(); renderQuestions(); };
 $('#fSide').onchange=async()=>{ await syncFLectures(); renderQuestions(); };
 $('#fLecture').onchange=renderQuestions;
 setTheme((()=>{try{return localStorage.getItem('bio_theme')}catch(e){}})()||'dark');
-boot();
+
+auth.onAuthStateChanged(async user => {
+  $('#loader').classList.add('hide');
+  if(user && user.email === ADMIN_EMAIL){
+    $('#auth').classList.add('hide');
+    $('#app').classList.remove('hide');
+    await resetLForm(); await renderLectures();
+    await syncFLectures(); await resetQForm(); await renderQuestions();
+    resetEForm(); await renderExams();
+  } else {
+    if(user) await auth.signOut();
+    $('#app').classList.add('hide');
+    $('#auth').classList.remove('hide');
+  }
+});
 </script>
 </body>
 </html>
