@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>منصة التقانة الأحيائية</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <style>
 :root{--bg:#0a1628;--card:#122340;--card2:#1a3052;--tx:#e8f1fa;--mu:#8fa6c2;--ac:#22c3d6;--ok:#2ecc8f;--bad:#ef5b6b;--bd:#244067}
 [data-theme=light]{--bg:#eef5fb;--card:#fff;--card2:#e3eef8;--tx:#0e2238;--mu:#587290;--ac:#0b8fa3;--ok:#13a56b;--bad:#d63b4c;--bd:#c9dbec}
@@ -12,6 +15,7 @@ body{font-family:Tahoma,"Segoe UI",sans-serif;background:var(--bg);color:var(--t
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;border-radius:10px;padding:8px 14px;background:var(--card2)}
 button.pri{background:var(--ac);color:#04202a;font-weight:700}
+button:disabled{opacity:.6;cursor:not-allowed}
 header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:5}
 header h1{font-size:1.05rem}
 main{max-width:900px;margin:auto;padding:16px}
@@ -40,9 +44,12 @@ input,select{background:var(--card2);border:1px solid var(--bd);border-radius:10
 .hide{display:none!important}
 .err{color:var(--bad);margin-top:8px;min-height:1.5em}
 .bar.red>i{background:var(--bad);opacity:.75}.ic{vertical-align:-3px;margin-left:4px}.lec-body{margin-top:8px}
+#loader{text-align:center;margin-top:20vh;color:var(--mu)}
 </style>
 </head>
 <body>
+
+<div id="loader">جاري الاتصال بالمنصة...</div>
 
 <div id="auth" class="hide">
   <div class="card">
@@ -69,25 +76,55 @@ input,select{background:var(--card2);border:1px solid var(--bd);border-radius:10
 <div id="quiz"><div class="qbox" id="quizBox"></div></div>
 
 <script>
-/* ============ 1) إعدادات المصادقة ============ */
-const USE_MOCK_BACKEND = true; // غيّرها إلى false عند الربط السحابي مع Firebase
+/* ============ 1) تهيئة Firebase ============ */
+const firebaseConfig = {
+  apiKey: "AIzaSyD8E6NztkoRrspcCCD89PFt8LAWCFptBhM",
+  authDomain: "colege100.firebaseapp.com",
+  projectId: "colege100",
+  storageBucket: "colege100.firebasestorage.app",
+  messagingSenderId: "286664324995",
+  appId: "1:286664324995:web:c7eb3fcac8a3410d5c68b6"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+const DOMAIN = '@colege100.app';
+const toEmail = u => u.includes('@') ? u : (u + DOMAIN);
+const fromEmail = e => (e || '').replace(DOMAIN, '');
+
+function arabicAuthError(err){
+  const c = err && err.code || '';
+  if(c==='auth/email-already-in-use') return 'هذا المعرف مستخدم مسبقاً، اختر معرفاً آخر';
+  if(c==='auth/invalid-credential' || c==='auth/user-not-found' || c==='auth/wrong-password') return 'المعرف أو كلمة السر غير صحيحة';
+  if(c==='auth/weak-password') return 'كلمة السر ضعيفة (6 أحرف على الأقل)';
+  if(c==='auth/network-request-failed') return 'تحقق من اتصالك بالإنترنت';
+  return err.message || 'حدث خطأ أثناء الاتصال';
+}
+
 const Auth = {
   async signUp(name, username, pass){
-    const u = JSON.parse(localStorage.getItem('bio_users')||'{}');
-    if(u[username]) throw new Error('هذا المعرف مستخدم مسبقاً');
-    u[username] = {name, pass}; localStorage.setItem('bio_users', JSON.stringify(u));
-    return {username, name};
+    if(username === 'admin') throw new Error('هذا المعرف محجوز للإدارة');
+    try{
+      const cred = await auth.createUserWithEmailAndPassword(toEmail(username), pass);
+      await cred.user.updateProfile({ displayName: name });
+      await db.collection('users').doc(cred.user.uid).set({
+        name, username, createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      return { uid: cred.user.uid, username, name };
+    }catch(e){ throw new Error(arabicAuthError(e)); }
   },
   async signIn(username, pass){
-    const u = JSON.parse(localStorage.getItem('bio_users')||'{}');
-    if(!u[username] || u[username].pass !== pass) throw new Error('المعرف أو كلمة السر غير صحيحة');
-    return {username, name:u[username].name};
+    try{
+      const cred = await auth.signInWithEmailAndPassword(toEmail(username), pass);
+      return { uid: cred.user.uid, username, name: cred.user.displayName || username };
+    }catch(e){ throw new Error(arabicAuthError(e)); }
   },
-  signOut(){ localStorage.removeItem('bio_session'); },
-  current(){ try{return JSON.parse(localStorage.getItem('bio_session'))}catch(e){return null} }
+  signOut(){ return auth.signOut(); },
+  current(){ return auth.currentUser; }
 };
 
-/* ============ 2) المواد وطبقة البيانات المرتبطة بالأدمن ============ */
+/* ============ 2) المواد وطبقة البيانات السحابية ============ */
 const SUBJECTS = [
   {id:'virology',     name:'فايروسات',          icon:'🦠'},
   {id:'physiology',   name:'فسلجة حيوان',        icon:'🫀'},
@@ -97,29 +134,20 @@ const SUBJECTS = [
   {id:'fermentation', name:'تقنيات التخمر',      icon:'⚗️'}
 ];
 
+const State = {
+  lectures: [],
+  questions: [],
+  exams: [],
+  answers: {},
+  unsubs: []
+};
+
 const DataService = {
-  _uk(k){ const u=Auth.current(); return k+':'+(u?u.username:'guest'); },
-  _g(k){ try{return JSON.parse(localStorage.getItem(k))||null}catch(e){return null} },
-  _s(k,v){ try{localStorage.setItem(k,JSON.stringify(v))}catch(e){} },
-
   getSubjects(){ return SUBJECTS; },
-
-  getExamSchedules(){
-    return this._g('bio_exam_schedules') || [];
-  },
-
-  getAllLectures(){
-    return this._g('bio_lectures') || [];
-  },
-
-  getAllQuestions(){
-    return this._g('bio_questions') || [];
-  },
-
-  // جلب المحاضرات المضافة فعلياً من لوحة الأدمن فقط دون محاضرات وهمية
+  getExamSchedules(){ return State.exams; },
   getLectures(subjectId, side){
-    const qs = this.getAllQuestions().filter(q => q.subjectId === subjectId && q.side === side);
-    return this.getAllLectures()
+    const qs = State.questions.filter(q => q.subjectId === subjectId && q.side === side);
+    return State.lectures
       .filter(l => l.subjectId === subjectId && l.side === side)
       .sort((a, b) => Number(a.num) - Number(b.num))
       .map(l => ({
@@ -128,10 +156,45 @@ const DataService = {
         questions: qs.filter(q => (q.lectureId && q.lectureId === l.id) || (!q.lectureId && Number(q.lectureNum) === Number(l.num)))
       }));
   },
-
-  getAnswers(){ return this._g(this._uk('bio_answers')) || {}; },
-  saveAnswer(qid, ok){ const a=this.getAnswers(); a[qid]=ok; this._s(this._uk('bio_answers'), a); }
+  getAnswers(){ return State.answers; },
+  async saveAnswer(qid, ok){
+    State.answers[qid] = ok;
+    const u = Auth.current();
+    if(!u) return;
+    try{
+      await db.collection('user_answers').doc(u.uid).set({ [qid]: ok }, { merge: true });
+    }catch(e){ console.error('خطأ حفظ الإجابة:', e); }
+  }
 };
+
+function stopListeners(){
+  State.unsubs.forEach(fn => { try{ fn(); }catch(e){} });
+  State.unsubs = [];
+}
+
+async function startCloudSync(user){
+  stopListeners();
+  try{
+    const ansDoc = await db.collection('user_answers').doc(user.uid).get();
+    State.answers = ansDoc.exists ? (ansDoc.data() || {}) : {};
+  }catch(e){ State.answers = {}; }
+
+  const onErr = e => console.error('Firestore sync:', e);
+  State.unsubs.push(
+    db.collection('lectures').onSnapshot(snap => {
+      State.lectures = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      render();
+    }, onErr),
+    db.collection('questions').onSnapshot(snap => {
+      State.questions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      render();
+    }, onErr),
+    db.collection('exam_schedules').onSnapshot(snap => {
+      State.exams = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      render();
+    }, onErr)
+  );
+}
 
 /* ============ 3) العرض والحسابات ============ */
 const $=s=>document.querySelector(s);
@@ -168,6 +231,7 @@ const sidePct=(sid,side)=>{
 };
 
 function render(){
+  if($('#app').classList.contains('hide')) return;
   const v=$('#view'); $('#backBtn').classList.toggle('hide',route.page==='home');
   if(route.page==='home'){
     $('#title').textContent='المواد الدراسية';
@@ -286,27 +350,48 @@ function setMode(m){
 $('#tabLogin').onclick=()=>setMode('login'); $('#tabSignup').onclick=()=>setMode('signup');
 $('#authBtn').onclick=async()=>{
   const n=$('#inName').value.trim(), u=$('#inUser').value.trim().replace(/^@+/,'').toLowerCase(), p=$('#inPass').value;
+  const btn=$('#authBtn');
   try{
     if(!/^[a-z0-9_.]{3,20}$/.test(u)) throw new Error('المعرف: حروف إنجليزية وأرقام فقط (3-20)');
     if(p.length<6) throw new Error('كلمة السر 6 أحرف على الأقل');
     if(mode=='signup'&&!n) throw new Error('اكتب اسمك الظاهر');
-    const user=mode=='signup'?await Auth.signUp(n,u,p):await Auth.signIn(u,p);
-    localStorage.setItem('bio_session',JSON.stringify(user)); boot();
-  }catch(e){$('#authErr').textContent=e.message}
+    btn.disabled=true; $('#authErr').textContent='';
+    if(mode=='signup') await Auth.signUp(n,u,p);
+    else await Auth.signIn(u,p);
+  }catch(e){ $('#authErr').textContent=e.message; }
+  finally{ btn.disabled=false; }
 };
-$('#logoutBtn').onclick=()=>{Auth.signOut();boot()};
+$('#logoutBtn').onclick=()=>Auth.signOut();
 $('#backBtn').onclick=()=>{route={page:'home',sid:null,tab:'theory'};render()};
 function setTheme(t){document.documentElement.dataset.theme=t;$('#themeBtn').innerHTML=t=='dark'?IC.moon:IC.sun;try{localStorage.setItem('bio_theme',t)}catch(e){}}
 $('#themeBtn').onclick=()=>setTheme(document.documentElement.dataset.theme=='dark'?'light':'dark');
 $('#inUser').oninput=e=>{e.target.value=e.target.value.replace(/^@+/,'')};
-window.addEventListener('storage', ()=>render());
 
-function boot(){
-  const u=Auth.current(); $('#auth').classList.toggle('hide',!!u); $('#app').classList.toggle('hide',!u);
-  if(u){ $('#userName').textContent=u.name; route={page:'home',sid:null,tab:'theory'}; render(); }
-}
 setTheme((()=>{try{return localStorage.getItem('bio_theme')}catch(e){}})()||'dark');
-boot();
+
+auth.onAuthStateChanged(async user => {
+  $('#loader').classList.add('hide');
+  if(user){
+    let displayName = user.displayName || fromEmail(user.email);
+    if(!user.displayName){
+      try{
+        const uDoc = await db.collection('users').doc(user.uid).get();
+        if(uDoc.exists && uDoc.data().name) displayName = uDoc.data().name;
+      }catch(e){}
+    }
+    $('#userName').textContent = displayName;
+    $('#auth').classList.add('hide');
+    $('#app').classList.remove('hide');
+    route = {page:'home',sid:null,tab:'theory'};
+    await startCloudSync(user);
+    render();
+  } else {
+    stopListeners();
+    State.answers = {};
+    $('#app').classList.add('hide');
+    $('#auth').classList.remove('hide');
+  }
+});
 </script>
 </body>
 </html>
