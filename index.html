@@ -15,6 +15,8 @@ body{font-family:Tahoma,"Segoe UI",sans-serif;background:var(--bg);color:var(--t
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;border-radius:10px;padding:8px 14px;background:var(--card2)}
 button.pri{background:var(--ac);color:#04202a;font-weight:700}
+button.danger{background:var(--bad);color:#fff}
+button.sm{padding:5px 10px;font-size:.82rem}
 button:disabled{opacity:.6;cursor:not-allowed}
 header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:5}
 header h1{font-size:1.05rem}
@@ -33,8 +35,8 @@ main{max-width:900px;margin:auto;padding:16px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .lecture{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 input,select{background:var(--card2);border:1px solid var(--bd);border-radius:10px;padding:9px 12px;width:100%}
-#quiz{position:fixed;inset:0;background:rgba(3,10,20,.8);display:none;align-items:center;justify-content:center;padding:12px;z-index:20}
-#quiz.open{display:flex}
+.modal-bg{position:fixed;inset:0;background:rgba(3,10,20,.8);display:none;align-items:center;justify-content:center;padding:12px;z-index:20}
+.modal-bg.open{display:flex}
 .qbox{background:var(--card);border-radius:18px;padding:20px;width:100%;max-width:560px;max-height:92vh;overflow:auto;border:1px solid var(--bd)}
 .opt{display:block;width:100%;text-align:right;margin:8px 0;padding:11px;border:1px solid var(--bd)}
 .opt.right{background:var(--ok);color:#04202a}.opt.wrong{background:var(--bad);color:#fff}
@@ -73,7 +75,18 @@ input,select{background:var(--card2);border:1px solid var(--bd);border-radius:10
   <main id="view"></main>
 </div>
 
-<div id="quiz"><div class="qbox" id="quizBox"></div></div>
+<div id="quiz" class="modal-bg"><div class="qbox" id="quizBox"></div></div>
+
+<div id="resetModal" class="modal-bg">
+  <div class="qbox" style="max-width:400px">
+    <h3>تصفير التقدّم</h3>
+    <p id="resetText" style="margin:10px 0"></p>
+    <div class="row" style="margin-top:14px">
+      <button class="danger" id="resetConfirm" style="flex:1">نعم، صفّر التقدّم</button>
+      <button id="resetCancel" style="flex:1">إلغاء</button>
+    </div>
+  </div>
+</div>
 
 <script>
 /* ============ 1) تهيئة Firebase ============ */
@@ -164,6 +177,22 @@ const DataService = {
     try{
       await db.collection('user_answers').doc(u.uid).set({ [qid]: ok }, { merge: true });
     }catch(e){ console.error('خطأ حفظ الإجابة:', e); }
+  },
+  async resetSectionAnswers(subjectId, side){
+    const qids = State.questions
+      .filter(q => q.subjectId === subjectId && q.side === side)
+      .map(q => q.id);
+    if(!qids.length) return;
+    const patch = {};
+    qids.forEach(id => {
+      delete State.answers[id];
+      patch[id] = firebase.firestore.FieldValue.delete();
+    });
+    const u = Auth.current();
+    if(!u) return;
+    try{
+      await db.collection('user_answers').doc(u.uid).set(patch, { merge: true });
+    }catch(e){ console.error('خطأ تصفير التقدم:', e); }
   }
 };
 
@@ -219,7 +248,6 @@ const lecStat=l=>{
   return {n:l.questions.length, c, w};
 };
 
-// تقسيم الـ 100% بالتساوي على جميع المحاضرات المضافة في القسم
 const sidePct=(sid,side)=>{
   const L=DataService.getLectures(sid,side);
   if(!L.length) return 0;
@@ -262,6 +290,7 @@ function homeCard(s){
 function subjectView(s){
   const side=route.tab, p=sidePct(s.id,side);
   const lectures=DataService.getLectures(s.id,side);
+  const hasAnyAns=lectures.some(l=>{ const st=lecStat(l); return st.c>0 || st.w>0; });
   const shareInfo=lectures.length?`موزّعة بالتساوي على ${lectures.length} محاضرة`:'لا توجد محاضرات مضافة بعد';
   const listHtml=lectures.length?lectures.map(l=>{
     const id=lid(s.id,side,l.num), x=lecStat(l), pr=pc(x.c,x.n), pw=pc(x.w,x.n);
@@ -273,13 +302,35 @@ function subjectView(s){
 
   return `<div class="tabs"><button id="tab-theory" class="${side=='theory'?'on':''}" onclick="setTab('theory')">الجانب النظري</button><button id="tab-practical" class="${side=='practical'?'on':''}" onclick="setTab('practical')">الجانب العملي</button></div>
   <div class="card" id="progress-${side}">
-    <div class="row" style="justify-content:space-between"><b>تقدّم ${SIDE[side]}: ${p}%</b><span class="small">${shareInfo}</span></div>
-    <div class="bar"><i style="width:${p}%"></i></div></div>
+    <div class="row" style="justify-content:space-between">
+      <b>تقدّم ${SIDE[side]}: ${p}%</b>
+      ${hasAnyAns?`<button class="sm" onclick="askReset('${s.id}','${side}')">تصفير التقدّم</button>`:`<span class="small">${shareInfo}</span>`}
+    </div>
+    <div class="bar"><i style="width:${p}%"></i></div>
+    ${hasAnyAns?`<div class="small">${shareInfo}</div>`:''}
+  </div>
   <div class="lecture" id="lectures-${s.id}-${side}">${listHtml}</div>`;
 }
 
 function openSubject(id){route={page:'subject',sid:id,tab:'theory'};render();scrollTo(0,0)}
 function setTab(t){route.tab=t;render()}
+
+/* ============ تصفير التقدّم للقسم ============ */
+let pendingReset=null;
+function askReset(sid,side){
+  const s=SUBJECTS.find(x=>x.id===sid);
+  pendingReset={sid,side};
+  $('#resetText').textContent=`هل تريد مسح جميع إجاباتك في قسم (${SIDE[side]}) لمادة ${s.name} وإعادة النسبة إلى 0%؟`;
+  $('#resetModal').classList.add('open');
+}
+$('#resetCancel').onclick=()=>$('#resetModal').classList.remove('open');
+$('#resetConfirm').onclick=async()=>{
+  if(!pendingReset) return;
+  const {sid,side}=pendingReset;
+  $('#resetModal').classList.remove('open');
+  await DataService.resetSectionAnswers(sid,side);
+  render();
+};
 
 /* ============ 4) الاختبار التفاعلي ============ */
 let Q={list:[],i:0,wrong:[],total:0,round:1};
