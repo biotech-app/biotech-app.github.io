@@ -1,6 +1,6 @@
-const CACHE_NAME = 'biotech-pwa-v1';
+const CACHE_NAME = 'biotech-pwa-v2';
 const CORE_ASSETS = [
-  './',
+  './', 
   './index.html',
   './admin.html',
   './manifest.json',
