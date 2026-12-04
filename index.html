@@ -1,17 +1,16 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl" data-theme="dark">
 <head>
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
-<link rel="shortcut icon" type="image/png" href="./icon-192.png">
-<link rel="apple-touch-icon" href="./icon-192.png">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>منصة التقانة الأحيائية</title>
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="shortcut icon" type="image/png" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#0a1628">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="apple-touch-icon" href="./icon-192.png">
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
@@ -110,6 +109,7 @@ firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
 const db = firebase.firestore();
 
+const ADMIN_EMAIL = 'admin@colege100.app';
 const DOMAIN = '@colege100.app';
 const toEmail = u => u.includes('@') ? u : (u + DOMAIN);
 const fromEmail = e => (e || '').replace(DOMAIN, '');
@@ -136,6 +136,9 @@ const Auth = {
     }catch(e){ throw new Error(arabicAuthError(e)); }
   },
   async signIn(username, pass){
+    if(username === 'admin' || toEmail(username).toLowerCase() === ADMIN_EMAIL){
+      throw new Error('حساب الإدارة مخصص للوحة التحكم فقط');
+    }
     try{
       const cred = await auth.signInWithEmailAndPassword(toEmail(username), pass);
       return { uid: cred.user.uid, username, name: cred.user.displayName || username };
@@ -235,7 +238,7 @@ async function startCloudSync(user){
 
 /* ============ 3) العرض والحسابات ============ */
 const $=s=>document.querySelector(s);
-const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const SIDE={theory:'النظري',practical:'العملي'}, KIND={monthly:'شهري',final:'فاينل'};
 const svg=d=>`<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const IC={
@@ -420,6 +423,7 @@ $('#authBtn').onclick=async()=>{
   }catch(e){ $('#authErr').textContent=e.message; }
   finally{ btn.disabled=false; }
 };
+$('#inPass').onkeydown=e=>{ if(e.key==='Enter') $('#authBtn').click(); };
 $('#logoutBtn').onclick=()=>Auth.signOut();
 $('#backBtn').onclick=()=>{route={page:'home',sid:null,tab:'theory'};render()};
 function setTheme(t){document.documentElement.dataset.theme=t;$('#themeBtn').innerHTML=t=='dark'?IC.moon:IC.sun;try{localStorage.setItem('bio_theme',t)}catch(e){}}
@@ -431,6 +435,10 @@ setTheme((()=>{try{return localStorage.getItem('bio_theme')}catch(e){}})()||'dar
 auth.onAuthStateChanged(async user => {
   $('#loader').classList.add('hide');
   if(user){
+    if(user.email === ADMIN_EMAIL){
+      await Auth.signOut();
+      return;
+    }
     let displayName = user.displayName || fromEmail(user.email);
     if(!user.displayName){
       try{
