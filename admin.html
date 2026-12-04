@@ -4,11 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>لوحة تحكم المدير</title>
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="shortcut icon" type="image/png" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="manifest" href="./manifest-admin.json">
 <meta name="theme-color" content="#0a1628">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="apple-touch-icon" href="./icon-192.png">
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
@@ -190,7 +192,7 @@ textarea{min-height:80px;resize:vertical}
 </div>
 
 <script>
-/* ===== 1) تهيئة Firebase ===== */
+/* ===== 1) تهيئة Firebase بنسخة مستقلة للإدارة ===== */
 const firebaseConfig = {
   apiKey: "AIzaSyD8E6NztkoRrspcCCD89PFt8LAWCFptBhM",
   authDomain: "colege100.firebaseapp.com",
@@ -199,9 +201,9 @@ const firebaseConfig = {
   messagingSenderId: "286664324995",
   appId: "1:286664324995:web:c7eb3fcac8a3410d5c68b6"
 };
-firebase.initializeApp(firebaseConfig);
-const auth = firebase.auth();
-const db = firebase.firestore();
+const adminApp = firebase.initializeApp(firebaseConfig, "adminApp");
+const auth = adminApp.auth();
+const db = adminApp.firestore();
 
 const ADMIN_EMAIL = 'admin@colege100.app';
 const toAdminEmail = u => u.includes('@') ? u.toLowerCase() : (u.toLowerCase() + '@colege100.app');
@@ -320,7 +322,7 @@ const AdminAPI = {
 const SUBJECTS=[['virology','فايروسات'],['physiology','فسلجة حيوان'],['molecular','البايلوجي الجزيئي'],['bacteria','بكتيريا مرضية'],['parasitology','طفيليات طبية'],['fermentation','تقنيات التخمر']];
 const SIDE={theory:'الجانب النظري',practical:'الجانب العملي'}, KIND={monthly:'شهري',final:'فاينل'}, TYPE={mcq:'اختيار من متعدد',tf:'صح أو خطأ',essay:'مقالي'};
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const subj=id=>(SUBJECTS.find(s=>s[0]===id)||[,id])[1];
 const svg=d=>`<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const IC={edit:svg('<path d="M4 20h4L19 9l-4-4L4 16z"/>'),trash:svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),plus:svg('<path d="M12 5v14M5 12h14"/>'),
@@ -339,6 +341,7 @@ $('#loginBtn').onclick=async()=>{
   }catch(e){ $('#authErr').textContent=e.message; }
   finally{ btn.disabled=false; }
 };
+$('#inPass').onkeydown=e=>{ if(e.key==='Enter') $('#loginBtn').click(); };
 $('#logoutBtn').onclick=()=>AdminAPI.signOut();
 function setTheme(t){ document.documentElement.dataset.theme=t; $('#themeBtn').innerHTML=t=='dark'?IC.moon:IC.sun; try{localStorage.setItem('bio_theme',t)}catch(e){} }
 $('#themeBtn').onclick=()=>setTheme(document.documentElement.dataset.theme=='dark'?'light':'dark');
