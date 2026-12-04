@@ -27,17 +27,18 @@ main{max-width:900px;margin:auto;padding:16px}
 label{display:block;font-size:.88rem;margin:8px 0 4px;color:var(--mu)}
 input,select,textarea{background:var(--card2);border:1px solid var(--bd);border-radius:10px;padding:9px 12px;width:100%}
 textarea{min-height:80px;resize:vertical}
-.tabs{display:flex;gap:8px;margin-bottom:14px}.tabs button{flex:1;padding:10px}.tabs .on{background:var(--ac);color:#04202a;font-weight:700}
+.tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}.tabs button{flex:1;min-width:120px;padding:10px;font-size:.9rem}.tabs .on{background:var(--ac);color:#04202a;font-weight:700}
 .badge{display:inline-block;padding:2px 10px;border-radius:20px;background:var(--card2);color:var(--ac);font-size:.8rem}
 .small{font-size:.85rem;color:var(--mu)}
 .opt-row{display:flex;gap:8px;align-items:center;margin:6px 0}.opt-row input[type=radio]{width:auto;accent-color:var(--ac)}
 .radio-line{display:flex;gap:18px}.radio-line label{display:flex;gap:6px;align-items:center;margin:0;color:var(--tx)}.radio-line input{width:auto;accent-color:var(--ac)}
 .hide{display:none!important}
 .err{color:var(--bad);min-height:1.5em;margin-top:6px}
+.ok-msg{color:var(--ok);margin-top:8px;font-size:.9rem}
 .ans{margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--card2);border-right:4px solid var(--ok);font-size:.92rem}
 #auth{max-width:420px;margin:8vh auto;padding:16px}
-#modal{position:fixed;inset:0;background:rgba(3,10,20,.8);display:none;align-items:center;justify-content:center;padding:12px;z-index:20}
-#modal.open{display:flex}
+.modal-bg{position:fixed;inset:0;background:rgba(3,10,20,.8);display:none;align-items:center;justify-content:center;padding:12px;z-index:20}
+.modal-bg.open{display:flex}
 .ic{flex:none}
 #loader{text-align:center;margin-top:20vh;color:var(--mu)}
 </style>
@@ -67,6 +68,7 @@ textarea{min-height:80px;resize:vertical}
       <button id="tab-lectures" class="on" onclick="showTab('lectures')">إدارة المحاضرات</button>
       <button id="tab-questions" onclick="showTab('questions')">إدارة الأسئلة</button>
       <button id="tab-exams" onclick="showTab('exams')">مواعيد الامتحانات</button>
+      <button id="tab-students" onclick="showTab('students')">إدارة الطلاب</button>
     </div>
 
     <!-- ===== 1) إدارة المحاضرات ===== -->
@@ -145,10 +147,42 @@ textarea{min-height:80px;resize:vertical}
       </form>
       <div id="eList"></div>
     </section>
+
+    <!-- ===== 4) إدارة الطلاب ===== -->
+    <section id="pane-students" class="hide">
+      <div class="card">
+        <b>البحث وإدارة حسابات الطلاب</b>
+        <p class="small" style="margin-top:4px">يمكنك تصفير تقدّم أي طالب أو نقل إجاباته من حسابه القديم إلى حسابه الجديد بضغطة زر.</p>
+        <label for="sSearch">ابحث بالاسم أو المعرّف (Username)</label>
+        <input id="sSearch" placeholder="اكتب اسم الطالب أو المعرّف..." autocomplete="off">
+        <div class="row" style="margin-top:10px;justify-content:space-between">
+          <span class="badge" id="sCount">عدد الطلاب: 0</span>
+          <button type="button" onclick="renderStudents()">تحديث القائمة</button>
+        </div>
+        <div id="sMsg" class="ok-msg hide"></div>
+      </div>
+      <div id="sList"></div>
+    </section>
   </main>
 </div>
 
-<div id="modal"><div class="card" style="max-width:380px;width:100%;margin:0"><p id="modalText"></p><div class="row" style="margin-top:14px"><button class="danger" id="modalOk">تأكيد الحذف</button><button id="modalNo">إلغاء</button></div></div></div>
+<!-- نافذة تأكيد الحذف أو التصفير -->
+<div id="modal" class="modal-bg"><div class="card" style="max-width:400px;width:100%;margin:0"><p id="modalText"></p><div class="row" style="margin-top:14px"><button class="danger" id="modalOk">تأكيد</button><button id="modalNo">إلغاء</button></div></div></div>
+
+<!-- نافذة نقل التقدّم لحساب جديد -->
+<div id="transferModal" class="modal-bg">
+  <div class="card" style="max-width:420px;width:100%;margin:0">
+    <b>نقل التقدّم إلى حساب جديد</b>
+    <p id="transferInfo" class="small" style="margin-top:6px"></p>
+    <label for="transferTarget">اختر الحساب الجديد للطالب:</label>
+    <select id="transferTarget"></select>
+    <div class="err" id="transferErr"></div>
+    <div class="row" style="margin-top:14px">
+      <button class="pri" id="transferOk" style="flex:1">نقل الإجابات وحذف القديم</button>
+      <button id="transferNo" style="flex:1">إلغاء</button>
+    </div>
+  </div>
+</div>
 
 <script>
 /* ===== 1) تهيئة Firebase ===== */
@@ -186,10 +220,7 @@ const AdminAPI = {
   },
   async saveLecture(l){
     await db.collection('lectures').doc(l.id).set({
-      subjectId: l.subjectId,
-      side: l.side,
-      num: Number(l.num),
-      title: l.title
+      subjectId: l.subjectId, side: l.side, num: Number(l.num), title: l.title
     });
     return l;
   },
@@ -216,15 +247,8 @@ const AdminAPI = {
   },
   async saveQuestion(q){
     await db.collection('questions').doc(q.id).set({
-      subjectId: q.subjectId,
-      side: q.side,
-      lectureId: q.lectureId,
-      lectureNum: Number(q.lectureNum),
-      type: q.type,
-      q: q.q,
-      options: q.type === 'mcq' ? q.options : null,
-      answer: q.answer,
-      exp: q.exp || ''
+      subjectId: q.subjectId, side: q.side, lectureId: q.lectureId, lectureNum: Number(q.lectureNum),
+      type: q.type, q: q.q, options: q.type === 'mcq' ? q.options : null, answer: q.answer, exp: q.exp || ''
     });
     return q;
   },
@@ -238,15 +262,52 @@ const AdminAPI = {
   },
   async saveExam(e){
     await db.collection('exam_schedules').doc(e.id).set({
-      subjectId: e.subjectId,
-      side: e.side,
-      kind: e.kind,
-      date: e.date
+      subjectId: e.subjectId, side: e.side, kind: e.kind, date: e.date
     });
     return e;
   },
   async deleteExam(id){
     await db.collection('exam_schedules').doc(id).delete();
+  },
+
+  async listStudents(){
+    const [uSnap, aSnap] = await Promise.all([
+      db.collection('users').get(),
+      db.collection('user_answers').get()
+    ]);
+    const ansMap = {};
+    aSnap.docs.forEach(d => { ansMap[d.id] = d.data() || {}; });
+    return uSnap.docs.map(d => {
+      const data = d.data() || {};
+      const ans = ansMap[d.id] || {};
+      const sec = data.createdAt && data.createdAt.seconds ? data.createdAt.seconds : 0;
+      return {
+        uid: d.id,
+        name: data.name || 'بدون اسم',
+        username: data.username || '',
+        createdAtSec: sec,
+        dateStr: sec ? new Date(sec * 1000).toLocaleDateString('ar-IQ') : '—',
+        answeredCount: Object.keys(ans).length
+      };
+    }).sort((a, b) => b.createdAtSec - a.createdAtSec);
+  },
+  async resetStudentProgress(uid){
+    await db.collection('user_answers').doc(uid).delete();
+  },
+  async transferStudentProgress(fromUid, toUid){
+    const oldDoc = await db.collection('user_answers').doc(fromUid).get();
+    if(oldDoc.exists){
+      const data = oldDoc.data() || {};
+      if(Object.keys(data).length){
+        await db.collection('user_answers').doc(toUid).set(data, { merge: true });
+      }
+    }
+    await db.collection('user_answers').doc(fromUid).delete();
+    await db.collection('users').doc(fromUid).delete();
+  },
+  async deleteStudentRecord(uid){
+    await db.collection('user_answers').doc(uid).delete();
+    await db.collection('users').doc(uid).delete();
   }
 };
 
@@ -259,9 +320,10 @@ const subj=id=>(SUBJECTS.find(s=>s[0]===id)||[,id])[1];
 const svg=d=>`<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const IC={edit:svg('<path d="M4 20h4L19 9l-4-4L4 16z"/>'),trash:svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),plus:svg('<path d="M12 5v14M5 12h14"/>'),
   out:svg('<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>'),moon:svg('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
-  sun:svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>'),save:svg('<path d="M5 12l5 5 9-10"/>')};
+  sun:svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>'),save:svg('<path d="M5 12l5 5 9-10"/>'),
+  reset:svg('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'),swap:svg('<path d="M7 10l5-5 5 5M17 14l-5 5-5-5"/>')};
 const opts=(arr,all)=>(all?'<option value="">الكل</option>':'')+arr.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');
-let editL=null, editQ=null, editE=null, pendingDel=null;
+let editL=null, editQ=null, editE=null, pendingAction=null, cachedStudents=[], transferFromUid=null;
 
 /* ===== الدخول والثيم ===== */
 $('#loginBtn').onclick=async()=>{
@@ -276,8 +338,9 @@ $('#logoutBtn').onclick=()=>AdminAPI.signOut();
 function setTheme(t){ document.documentElement.dataset.theme=t; $('#themeBtn').innerHTML=t=='dark'?IC.moon:IC.sun; try{localStorage.setItem('bio_theme',t)}catch(e){} }
 $('#themeBtn').onclick=()=>setTheme(document.documentElement.dataset.theme=='dark'?'light':'dark');
 function showTab(t){
-  ['lectures','questions','exams'].forEach(x=>{ $('#pane-'+x).classList.toggle('hide',x!==t); $('#tab-'+x).classList.toggle('on',x===t); });
+  ['lectures','questions','exams','students'].forEach(x=>{ $('#pane-'+x).classList.toggle('hide',x!==t); $('#tab-'+x).classList.toggle('on',x===t); });
   if(t==='questions'){ syncQLectures(); syncFLectures(); renderQuestions(); }
+  if(t==='students'){ renderStudents(); }
 }
 
 /* ===== 1) إدارة المحاضرات ===== */
@@ -360,7 +423,7 @@ async function renderLectures(){
       <div class="small" style="margin-top:4px">${subj(l.subjectId)} - ${SIDE[l.side]} (رقم ${l.num})</div>
       <div class="row" style="margin-top:10px">
         <button onclick="editLecture('${l.id}')">${IC.edit}تعديل</button>
-        <button class="danger" onclick="askDelete('l','${l.id}',${qCnt})">${IC.trash}حذف</button>
+        <button class="danger" onclick="askAction('l','${l.id}',${qCnt})">${IC.trash}حذف</button>
       </div>
     </div>`;
   }).join(''):'<div class="card small">لا توجد محاضرات مضافة بعد. أضف أول محاضرة من النموذج أعلاه.</div>';
@@ -447,7 +510,7 @@ async function renderQuestions(){
     const lecName=lecObj?esc(lecObj.title):('محاضرة '+x.lectureNum);
     return `<div class="card question-card" id="q-${x.id}"><div class="row"><span class="badge">${TYPE[x.type]}</span><span class="small">${subj(x.subjectId)} - ${SIDE[x.side]} - ${lecName}</span></div>
     <p style="margin-top:8px">${esc(x.q)}</p><div class="ans">الجواب: ${ans}</div>
-    <div class="row" style="margin-top:10px"><button onclick="editQuestion('${x.id}')">${IC.edit}تعديل</button><button class="danger" onclick="askDelete('q','${x.id}')">${IC.trash}حذف</button></div></div>`}).join('')
+    <div class="row" style="margin-top:10px"><button onclick="editQuestion('${x.id}')">${IC.edit}تعديل</button><button class="danger" onclick="askAction('q','${x.id}')">${IC.trash}حذف</button></div></div>`}).join('')
     :'<div class="card small">لا توجد أسئلة مطابقة.</div>'; }
 
 async function editQuestion(id){
@@ -477,26 +540,101 @@ async function renderExams(){
   const list=(await AdminAPI.listExams()).sort((a,b)=>a.date.localeCompare(b.date));
   $('#eList').innerHTML=list.length?list.map(e=>`<div class="card exam-card" id="e-${e.id}"><b>${subj(e.subjectId)}</b>
     <div class="row" style="margin-top:6px"><span class="badge">امتحان ${KIND[e.kind]} ${e.side=='theory'?'نظري':'عملي'}</span><span class="small" dir="ltr">${e.date}</span></div>
-    <div class="row" style="margin-top:10px"><button onclick="editExam('${e.id}')">${IC.edit}تعديل</button><button class="danger" onclick="askDelete('e','${e.id}')">${IC.trash}حذف / إخفاء</button></div></div>`).join('')
+    <div class="row" style="margin-top:10px"><button onclick="editExam('${e.id}')">${IC.edit}تعديل</button><button class="danger" onclick="askAction('e','${e.id}')">${IC.trash}حذف / إخفاء</button></div></div>`).join('')
     :'<div class="card small">لا توجد مواعيد منشورة، ولن يظهر أي موعد في الصفحة الرئيسية.</div>'; }
 async function editExam(id){ const e=(await AdminAPI.listExams()).find(x=>x.id===id); resetEForm(); editE=id;
   $('#eSubject').value=e.subjectId;$('#eSide').value=e.side;$('#eKind').value=e.kind;$('#eDate').value=e.date;
   $('#eFormTitle').textContent='تعديل الموعد'; $('#eSave').innerHTML=IC.save+'حفظ التعديل'; $('#eCancel').classList.remove('hide'); scrollTo({top:0,behavior:'smooth'}); }
 
-/* ===== نافذة تأكيد الحذف ===== */
-function askDelete(kind,id,qCnt=0){
-  pendingDel={kind,id};
-  $('#modalText').textContent=kind==='l'
-    ?(qCnt?`هل تريد حذف هذه المحاضرة وجميع الأسئلة المرتبطة بها (${qCnt} سؤال)؟`:'هل تريد حذف هذه المحاضرة نهائياً؟')
-    :(kind==='q'?'هل تريد حذف هذا السؤال نهائياً؟':'هل تريد حذف هذا الموعد وإخفاءه من الصفحة الرئيسية؟');
+/* ===== 4) إدارة الطلاب (تصفير التقدّم ونقل الإجابات) ===== */
+function showStudentMsg(text){
+  const el=$('#sMsg'); el.textContent=text; el.classList.remove('hide');
+  setTimeout(()=>el.classList.add('hide'),4000);
+}
+
+function drawStudentsList(){
+  const q=($('#sSearch').value||'').trim().toLowerCase();
+  const filtered=cachedStudents.filter(st=>
+    !q || st.name.toLowerCase().includes(q) || st.username.toLowerCase().includes(q)
+  );
+  $('#sCount').textContent='عدد الطلاب: '+filtered.length;
+  $('#sList').innerHTML=filtered.length?filtered.map(st=>`<div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div><b>${esc(st.name)}</b> <span class="small" dir="ltr">@${esc(st.username)}</span></div>
+      <span class="badge">الأسئلة المحلولة: ${st.answeredCount}</span>
+    </div>
+    <div class="small" style="margin-top:4px">تاريخ التسجيل: ${st.dateStr} | الرمز: <span dir="ltr">${st.uid.slice(0,10)}...</span></div>
+    <div class="row" style="margin-top:10px">
+      <button onclick="askAction('resetStudent','${st.uid}',0,'${esc(st.name)}')">${IC.reset}تصفير التقدّم</button>
+      <button onclick="openTransferModal('${st.uid}')">${IC.swap}نقل التقدّم لحساب جديد</button>
+      <button class="danger" onclick="askAction('delStudent','${st.uid}',0,'${esc(st.name)}')">${IC.trash}حذف السجل</button>
+    </div>
+  </div>`).join(''):'<div class="card small">لا يوجد طلاب مطابقون للبحث.</div>';
+}
+
+async function renderStudents(){
+  $('#sList').innerHTML='<div class="card small">جاري تحميل قائمة الطلاب...</div>';
+  try{
+    cachedStudents=await AdminAPI.listStudents();
+    drawStudentsList();
+  }catch(e){
+    $('#sList').innerHTML=`<div class="card err">تعذر تحميل الطلاب: ${esc(e.message)}</div>`;
+  }
+}
+$('#sSearch').oninput=drawStudentsList;
+
+function openTransferModal(fromUid){
+  const fromSt=cachedStudents.find(x=>x.uid===fromUid);
+  const others=cachedStudents.filter(x=>x.uid!==fromUid);
+  transferFromUid=fromUid;
+  $('#transferErr').textContent='';
+  $('#transferInfo').textContent=`سيتم نسخ جميع إجابات (${fromSt?fromSt.name:''} - ${fromSt?fromSt.answeredCount:0} سؤال) إلى الحساب الجديد ثم حذف هذا السجل القديم.`;
+  const sel=$('#transferTarget');
+  if(!others.length){
+    sel.innerHTML='<option value="">لا يوجد حساب آخر مسجل لنقل البيانات إليه</option>';
+    $('#transferOk').disabled=true;
+  } else {
+    sel.innerHTML=others.map(o=>`<option value="${o.uid}">${esc(o.name)} (@${esc(o.username)})</option>`).join('');
+    $('#transferOk').disabled=false;
+  }
+  $('#transferModal').classList.add('open');
+}
+$('#transferNo').onclick=()=>$('#transferModal').classList.remove('open');
+$('#transferOk').onclick=async()=>{
+  const toUid=$('#transferTarget').value;
+  if(!transferFromUid || !toUid) return;
+  const btn=$('#transferOk'); btn.disabled=true;
+  try{
+    await AdminAPI.transferStudentProgress(transferFromUid,toUid);
+    $('#transferModal').classList.remove('open');
+    await renderStudents();
+    showStudentMsg('تم نقل تقدّم الطالب إلى حسابه الجديد وحذف السجل القديم بنجاح.');
+  }catch(e){
+    $('#transferErr').textContent='فشل النقل: '+e.message;
+  }finally{ btn.disabled=false; }
+};
+
+/* ===== نافذة تأكيد العمليات ===== */
+function askAction(kind,id,qCnt=0,label=''){
+  pendingAction={kind,id};
+  const msgs={
+    l: qCnt?`هل تريد حذف هذه المحاضرة وجميع الأسئلة المرتبطة بها (${qCnt} سؤال)؟`:'هل تريد حذف هذه المحاضرة نهائياً؟',
+    q: 'هل تريد حذف هذا السؤال نهائياً؟',
+    e: 'هل تريد حذف هذا الموعد وإخفاءه من الصفحة الرئيسية؟',
+    resetStudent: `هل تريد تصفير جميع إجابات الطالب (${label}) وإعادة تقدّمه إلى 0%؟`,
+    delStudent: `هل تريد حذف سجل الطالب (${label}) وإجاباته من قاعدة البيانات؟ (ملاحظة: لحذف الدخول نهائياً احذفه أيضاً من Authentication في Firebase).`
+  };
+  $('#modalText').textContent=msgs[kind];
   $('#modal').classList.add('open');
 }
 $('#modalNo').onclick=()=>$('#modal').classList.remove('open');
 $('#modalOk').onclick=async()=>{
-  const {kind,id}=pendingDel; $('#modal').classList.remove('open');
+  const {kind,id}=pendingAction; $('#modal').classList.remove('open');
   if(kind==='l'){ await AdminAPI.deleteLecture(id); await resetLForm(); await renderLectures(); await syncQLectures(); await syncFLectures(); await renderQuestions(); }
   else if(kind==='q'){ await AdminAPI.deleteQuestion(id); await renderQuestions(); await renderLectures(); }
-  else { await AdminAPI.deleteExam(id); await renderExams(); }
+  else if(kind==='e'){ await AdminAPI.deleteExam(id); await renderExams(); }
+  else if(kind==='resetStudent'){ await AdminAPI.resetStudentProgress(id); await renderStudents(); showStudentMsg('تم تصفير تقدّم الطالب بنجاح.'); }
+  else if(kind==='delStudent'){ await AdminAPI.deleteStudentRecord(id); await renderStudents(); showStudentMsg('تم حذف سجل الطالب من قاعدة البيانات.'); }
 };
 
 /* ===== التشغيل ===== */
