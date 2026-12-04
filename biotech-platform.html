@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>منصة التقانة الأحيائية</title>
+<style>
+:root{--bg:#0a1628;--card:#122340;--card2:#1a3052;--tx:#e8f1fa;--mu:#8fa6c2;--ac:#22c3d6;--ok:#2ecc8f;--bad:#ef5b6b;--bd:#244067}
+[data-theme=light]{--bg:#eef5fb;--card:#fff;--card2:#e3eef8;--tx:#0e2238;--mu:#587290;--ac:#0b8fa3;--ok:#13a56b;--bad:#d63b4c;--bd:#c9dbec}
+*{box-sizing:border-box;margin:0}
+body{font-family:Tahoma,"Segoe UI",sans-serif;background:var(--bg);color:var(--tx);min-height:100vh;line-height:1.7}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;padding:8px 14px;background:var(--card2)}
+button.pri{background:var(--ac);color:#04202a;font-weight:700}
+header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:5}
+header h1{font-size:1.05rem}
+main{max-width:900px;margin:auto;padding:16px}
+.grid{display:grid;gap:14px;grid-template-columns:1fr}
+@media(min-width:640px){.grid{grid-template-columns:1fr 1fr}}
+@media(min-width:900px){.grid{grid-template-columns:repeat(3,1fr)}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:16px}
+.subject-card{cursor:pointer;transition:.2s}.subject-card:hover{transform:translateY(-3px);border-color:var(--ac)}
+.icon{font-size:2rem}
+.bar{height:9px;border-radius:9px;background:var(--card2);overflow:hidden;margin:6px 0}
+.bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--ac),var(--ok));transition:width .4s}
+.small{font-size:.85rem;color:var(--mu)}
+.badge{display:inline-block;padding:2px 10px;border-radius:20px;background:var(--card2);color:var(--ac);font-size:.8rem}
+.tabs{display:flex;gap:8px;margin:14px 0}.tabs button{flex:1;padding:10px}.tabs .on{background:var(--ac);color:#04202a;font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.lecture{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+input,select{background:var(--card2);border:1px solid var(--bd);border-radius:10px;padding:9px 12px;width:100%}
+#quiz{position:fixed;inset:0;background:rgba(3,10,20,.8);display:none;align-items:center;justify-content:center;padding:12px;z-index:20}
+#quiz.open{display:flex}
+.qbox{background:var(--card);border-radius:18px;padding:20px;width:100%;max-width:560px;max-height:92vh;overflow:auto;border:1px solid var(--bd)}
+.opt{display:block;width:100%;text-align:right;margin:8px 0;padding:11px;border:1px solid var(--bd)}
+.opt.right{background:var(--ok);color:#04202a}.opt.wrong{background:var(--bad);color:#fff}
+.exp{margin-top:10px;padding:10px;border-radius:10px;background:var(--card2);border-right:4px solid var(--ac)}
+#auth{max-width:420px;margin:8vh auto;padding:16px}
+#auth label{display:block;margin:12px 0 4px;font-size:.9rem}
+.hide{display:none!important}
+.err{color:var(--bad);margin-top:8px;min-height:1.5em}
+.bar.red>i{background:var(--bad);opacity:.75}.ic{vertical-align:-3px;margin-left:4px}.lec-body{margin-top:8px}
+</style>
+</head>
+<body>
+
+<div id="auth" class="hide">
+  <div class="card">
+    <h2 style="text-align:center">منصة التقانة الأحيائية</h2>
+    <p class="small" style="text-align:center">كلية العلوم التطبيقية - الكورس الأول</p>
+    <div class="tabs"><button id="tabLogin" class="on">تسجيل الدخول</button><button id="tabSignup">حساب جديد</button></div>
+    <div id="fName" class="hide"><label for="inName">الاسم الظاهر (بالعربي)</label><input id="inName" autocomplete="off"></div>
+    <label for="inUser">المعرف (Username بالإنجليزي)</label><input id="inUser" dir="ltr" autocapitalize="none" autocomplete="off">
+    <label for="inPass">كلمة السر</label><input id="inPass" type="password" dir="ltr">
+    <div class="err" id="authErr"></div>
+    <button class="pri" id="authBtn" style="width:100%;margin-top:6px">دخول</button>
+    <p class="small hide" id="authNote" style="margin-top:10px">يرجى حفظ معرّفك وكلمة السر بلقطة شاشة، فلا يوجد استرجاع عبر البريد أو الهاتف.</p>
+  </div>
+</div>
+
+<div id="app" class="hide">
+  <header>
+    <div class="row"><button id="backBtn" class="hide">→</button><h1 id="title">المواد الدراسية</h1></div>
+    <div class="row"><span class="small" id="userName"></span><button id="themeBtn" title="تبديل الوضع" aria-label="تبديل الوضع"></button><button id="logoutBtn">خروج</button></div>
+  </header>
+  <main id="view"></main>
+</div>
+
+<div id="quiz"><div class="qbox" id="quizBox"></div></div>
+
+<script>
+/* ============ 1) إعدادات المصادقة ============ */
+const USE_MOCK_BACKEND = true; // غيّرها إلى false عند الربط السحابي مع Firebase
+const Auth = {
+  async signUp(name, username, pass){
+    const u = JSON.parse(localStorage.getItem('bio_users')||'{}');
+    if(u[username]) throw new Error('هذا المعرف مستخدم مسبقاً');
+    u[username] = {name, pass}; localStorage.setItem('bio_users', JSON.stringify(u));
+    return {username, name};
+  },
+  async signIn(username, pass){
+    const u = JSON.parse(localStorage.getItem('bio_users')||'{}');
+    if(!u[username] || u[username].pass !== pass) throw new Error('المعرف أو كلمة السر غير صحيحة');
+    return {username, name:u[username].name};
+  },
+  signOut(){ localStorage.removeItem('bio_session'); },
+  current(){ try{return JSON.parse(localStorage.getItem('bio_session'))}catch(e){return null} }
+};
+
+/* ============ 2) المواد وطبقة البيانات المرتبطة بالأدمن ============ */
+const SUBJECTS = [
+  {id:'virology',     name:'فايروسات',          icon:'🦠'},
+  {id:'physiology',   name:'فسلجة حيوان',        icon:'🫀'},
+  {id:'molecular',    name:'البايلوجي الجزيئي',  icon:'🧬'},
+  {id:'bacteria',     name:'بكتيريا مرضية',      icon:'🧫'},
+  {id:'parasitology', name:'طفيليات طبية',      icon:'🔬'},
+  {id:'fermentation', name:'تقنيات التخمر',      icon:'⚗️'}
+];
+
+const DataService = {
+  _uk(k){ const u=Auth.current(); return k+':'+(u?u.username:'guest'); },
+  _g(k){ try{return JSON.parse(localStorage.getItem(k))||null}catch(e){return null} },
+  _s(k,v){ try{localStorage.setItem(k,JSON.stringify(v))}catch(e){} },
+
+  getSubjects(){ return SUBJECTS; },
+
+  getExamSchedules(){
+    return this._g('bio_exam_schedules') || [];
+  },
+
+  getAllLectures(){
+    return this._g('bio_lectures') || [];
+  },
+
+  getAllQuestions(){
+    return this._g('bio_questions') || [];
+  },
+
+  // جلب المحاضرات المضافة فعلياً من لوحة الأدمن فقط دون محاضرات وهمية
+  getLectures(subjectId, side){
+    const qs = this.getAllQuestions().filter(q => q.subjectId === subjectId && q.side === side);
+    return this.getAllLectures()
+      .filter(l => l.subjectId === subjectId && l.side === side)
+      .sort((a, b) => Number(a.num) - Number(b.num))
+      .map(l => ({
+        ...l,
+        title: l.title || ('محاضرة ' + l.num),
+        questions: qs.filter(q => (q.lectureId && q.lectureId === l.id) || (!q.lectureId && Number(q.lectureNum) === Number(l.num)))
+      }));
+  },
+
+  getAnswers(){ return this._g(this._uk('bio_answers')) || {}; },
+  saveAnswer(qid, ok){ const a=this.getAnswers(); a[qid]=ok; this._s(this._uk('bio_answers'), a); }
+};
+
+/* ============ 3) العرض والحسابات ============ */
+const $=s=>document.querySelector(s);
+const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SIDE={theory:'النظري',practical:'العملي'}, KIND={monthly:'شهري',final:'فاينل'};
+const svg=d=>`<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const IC={
+  check:svg('<path d="M5 12l5 5 9-10"/>'),
+  x:svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+  moon:svg('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
+  sun:svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>')
+};
+
+let route={page:'home',sid:null,tab:'theory'};
+const daysLeft=d=>Math.ceil((new Date(d+'T00:00:00')-new Date().setHours(0,0,0,0))/864e5);
+const lid=(sid,side,num)=>`${sid}-${side[0]}${num}`;
+const pc=(x,n)=>n?Math.round(x/n*100):0;
+
+const lecStat=l=>{
+  const a=DataService.getAnswers(); let c=0, w=0;
+  l.questions.forEach(q=>{ if(a[q.id]===true) c++; else if(a[q.id]===false) w++; });
+  return {n:l.questions.length, c, w};
+};
+
+// تقسيم الـ 100% بالتساوي على جميع المحاضرات المضافة في القسم
+const sidePct=(sid,side)=>{
+  const L=DataService.getLectures(sid,side);
+  if(!L.length) return 0;
+  const totalRatio=L.reduce((sum,l)=>{
+    const st=lecStat(l);
+    return sum+(st.n ? (st.c/st.n) : 0);
+  },0);
+  return Math.round((totalRatio/L.length)*100);
+};
+
+function render(){
+  const v=$('#view'); $('#backBtn').classList.toggle('hide',route.page==='home');
+  if(route.page==='home'){
+    $('#title').textContent='المواد الدراسية';
+    v.innerHTML='<div class="grid" id="subjectsGrid">'+DataService.getSubjects().map(homeCard).join('')+'</div>';
+  } else {
+    const s=SUBJECTS.find(x=>x.id===route.sid);
+    $('#title').textContent=s.name;
+    v.innerHTML=subjectView(s);
+  }
+}
+
+function homeCard(s){
+  const ex=DataService.getExamSchedules()
+    .filter(e=>e.subjectId===s.id)
+    .map(e=>({...e,d:daysLeft(e.date)}))
+    .filter(e=>e.d>=0)
+    .sort((a,b)=>a.d-b.d)[0];
+  const tp=sidePct(s.id,'theory'), pp=sidePct(s.id,'practical');
+  return `<div class="card subject-card" id="subject-${s.id}" onclick="openSubject('${s.id}')">
+    <div class="icon">${s.icon}</div><h3 style="margin-bottom:8px">${s.name}</h3>
+    <div class="small">تقدّم النظري: ${tp}%</div>
+    <div class="bar"><i style="width:${tp}%"></i></div>
+    <div class="small" style="margin-top:6px">تقدّم العملي: ${pp}%</div>
+    <div class="bar"><i style="width:${pp}%"></i></div>
+    ${ex?`<div style="margin-top:10px"><span class="badge">امتحان ${KIND[ex.kind]} ${SIDE[ex.side]}</span> <b>${ex.d===0?'اليوم':'بعد '+ex.d+' يوم'}</b></div>`:''}</div>`;
+}
+
+function subjectView(s){
+  const side=route.tab, p=sidePct(s.id,side);
+  const lectures=DataService.getLectures(s.id,side);
+  const shareInfo=lectures.length?`موزّعة بالتساوي على ${lectures.length} محاضرة`:'لا توجد محاضرات مضافة بعد';
+  const listHtml=lectures.length?lectures.map(l=>{
+    const id=lid(s.id,side,l.num), x=lecStat(l), pr=pc(x.c,x.n), pw=pc(x.w,x.n);
+    return `<div class="card lecture-item" id="lec-${id}"><b>${esc(l.title)}</b>
+      <div class="lec-body"><div class="small">${x.n?`${x.c} من ${x.n} سؤال (${pr}%)`:'لا توجد أسئلة بعد'}</div><div class="bar"><i style="width:${pr}%"></i></div>
+      <div class="small">${x.w} أخطاء (${pw}%)</div><div class="bar red"><i style="width:${pw}%"></i></div></div>
+      <button class="pri" style="margin-top:6px;width:100%" onclick="startQuiz('${s.id}','${side}',${l.num})">اختبر نفسك</button></div>`;
+  }).join(''):`<div class="card small">لم تُضف محاضرات لهذا القسم بعد.</div>`;
+
+  return `<div class="tabs"><button id="tab-theory" class="${side=='theory'?'on':''}" onclick="setTab('theory')">الجانب النظري</button><button id="tab-practical" class="${side=='practical'?'on':''}" onclick="setTab('practical')">الجانب العملي</button></div>
+  <div class="card" id="progress-${side}">
+    <div class="row" style="justify-content:space-between"><b>تقدّم ${SIDE[side]}: ${p}%</b><span class="small">${shareInfo}</span></div>
+    <div class="bar"><i style="width:${p}%"></i></div></div>
+  <div class="lecture" id="lectures-${s.id}-${side}">${listHtml}</div>`;
+}
+
+function openSubject(id){route={page:'subject',sid:id,tab:'theory'};render();scrollTo(0,0)}
+function setTab(t){route.tab=t;render()}
+
+/* ============ 4) الاختبار التفاعلي ============ */
+let Q={list:[],i:0,wrong:[],total:0,round:1};
+function startQuiz(sid,side,num){
+  const l=DataService.getLectures(sid,side).find(x=>Number(x.num)===Number(num));
+  $('#quiz').classList.add('open');
+  if(!l || !l.questions.length){
+    $('#quizBox').innerHTML=`<h3>${esc(l?l.title:'محاضرة '+num)}</h3><p style="margin:10px 0">لم تُضف أسئلة لهذه المحاضرة بعد.</p><button class="pri" onclick="closeQuiz()">إغلاق</button>`;
+    return;
+  }
+  Q={list:[...l.questions],i:0,wrong:[],total:l.questions.length,round:1};
+  showQ();
+}
+function closeQuiz(){$('#quiz').classList.remove('open');render()}
+function head(){return `<div class="row" style="justify-content:space-between"><span class="badge">${Q.round>1?'مراجعة الأخطاء':'سؤال'} ${Q.i+1}/${Q.list.length}</span><button onclick="closeQuiz()" aria-label="إغلاق">×</button></div>`}
+
+function showQ(){
+  if(Q.i>=Q.list.length) return endRound();
+  const q=Q.list[Q.i];
+  let b=head()+`<h3 class="question-text" style="margin:12px 0">${esc(q.q)}</h3>`;
+  if(q.type==='mcq') b+=q.options.map((o,n)=>`<button class="opt" onclick="answer(${n})">${esc(o)}</button>`).join('');
+  if(q.type==='tf') b+=`<button class="opt" onclick="answer(true)">صح</button><button class="opt" onclick="answer(false)">خطأ</button>`;
+  if(q.type==='essay') b+=`<button class="pri" id="showAns" onclick="showEssay()" style="width:100%">إظهار الجواب النموذجي</button>`;
+  $('#quizBox').innerHTML=b+'<div id="fb"></div>';
+}
+
+function record(ok){
+  const q=Q.list[Q.i];
+  DataService.saveAnswer(q.id,ok);
+  if(!ok) Q.wrong.push(q);
+}
+function answer(a){
+  const q=Q.list[Q.i], ok=a===q.answer;
+  document.querySelectorAll('.opt').forEach((el,n)=>{
+    el.disabled=true;
+    const v=q.type==='mcq'?n:(n===0);
+    if(v===q.answer) el.classList.add('right');
+    else if(v===a) el.classList.add('wrong');
+  });
+  record(ok);
+  $('#fb').innerHTML=`<div class="exp"><b>${ok?IC.check+'إجابة صحيحة':IC.x+'إجابة خاطئة'}</b><br>${esc(q.exp||'')}</div><button class="pri" style="width:100%;margin-top:12px" onclick="Q.i++;showQ()">التالي</button>`;
+}
+function showEssay(){
+  const q=Q.list[Q.i]; $('#showAns').remove();
+  $('#fb').innerHTML=`<div class="exp"><b>الجواب النموذجي:</b><br>${esc(q.answer)}${q.exp?'<br><span class="small">'+esc(q.exp)+'</span>':''}</div>
+  <div class="row" style="margin-top:12px"><button class="pri" style="flex:1" onclick="selfEval(true)">أجبت صح</button><button style="flex:1" onclick="selfEval(false)">أحتاج مراجعة</button></div>`;
+}
+function selfEval(ok){record(ok);Q.i++;showQ()}
+function endRound(){
+  if(Q.wrong.length){
+    $('#quizBox').innerHTML=`<h3>أخطأت في ${Q.wrong.length} سؤال</h3><p style="margin:10px 0">لنعد طرح الأسئلة التي أخطأت بها لتثبيت المعلومة.</p>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
+      <button class="pri" style="width:100%" onclick="Q.list=Q.wrong;Q.wrong=[];Q.i=0;Q.round++;showQ()">إعادة الأسئلة الخاطئة</button>
+      <button style="width:100%" onclick="closeQuiz()">إعادتها لاحقاً بعد مراجعة المادة</button>
+    </div>`;
+    return;
+  }
+  $('#quizBox').innerHTML=`<h3>أحسنت</h3><p style="margin:10px 0">أنهيت الاختبار (${Q.total} أسئلة) وأتقنت جميع الأسئلة${Q.round>1?' بعد المراجعة':''}.</p><button class="pri" style="width:100%" onclick="closeQuiz()">إغلاق</button>`;
+}
+
+/* ============ 5) الدخول والإنشاء والثيم ============ */
+let mode='login';
+function setMode(m){
+  mode=m; $('#tabLogin').classList.toggle('on',m=='login'); $('#tabSignup').classList.toggle('on',m=='signup');
+  $('#fName').classList.toggle('hide',m=='login'); $('#authNote').classList.toggle('hide',m=='login');
+  $('#authBtn').textContent=m=='login'?'دخول':'إنشاء الحساب'; $('#authErr').textContent='';
+}
+$('#tabLogin').onclick=()=>setMode('login'); $('#tabSignup').onclick=()=>setMode('signup');
+$('#authBtn').onclick=async()=>{
+  const n=$('#inName').value.trim(), u=$('#inUser').value.trim().replace(/^@+/,'').toLowerCase(), p=$('#inPass').value;
+  try{
+    if(!/^[a-z0-9_.]{3,20}$/.test(u)) throw new Error('المعرف: حروف إنجليزية وأرقام فقط (3-20)');
+    if(p.length<6) throw new Error('كلمة السر 6 أحرف على الأقل');
+    if(mode=='signup'&&!n) throw new Error('اكتب اسمك الظاهر');
+    const user=mode=='signup'?await Auth.signUp(n,u,p):await Auth.signIn(u,p);
+    localStorage.setItem('bio_session',JSON.stringify(user)); boot();
+  }catch(e){$('#authErr').textContent=e.message}
+};
+$('#logoutBtn').onclick=()=>{Auth.signOut();boot()};
+$('#backBtn').onclick=()=>{route={page:'home',sid:null,tab:'theory'};render()};
+function setTheme(t){document.documentElement.dataset.theme=t;$('#themeBtn').innerHTML=t=='dark'?IC.moon:IC.sun;try{localStorage.setItem('bio_theme',t)}catch(e){}}
+$('#themeBtn').onclick=()=>setTheme(document.documentElement.dataset.theme=='dark'?'light':'dark');
+$('#inUser').oninput=e=>{e.target.value=e.target.value.replace(/^@+/,'')};
+window.addEventListener('storage', ()=>render());
+
+function boot(){
+  const u=Auth.current(); $('#auth').classList.toggle('hide',!!u); $('#app').classList.toggle('hide',!u);
+  if(u){ $('#userName').textContent=u.name; route={page:'home',sid:null,tab:'theory'}; render(); }
+}
+setTheme((()=>{try{return localStorage.getItem('bio_theme')}catch(e){}})()||'dark');
+boot();
+</script>
+</body>
+</html>

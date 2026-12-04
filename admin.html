@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لوحة تحكم المدير</title>
+<style>
+:root{--bg:#0a1628;--card:#122340;--card2:#1a3052;--tx:#e8f1fa;--mu:#8fa6c2;--ac:#22c3d6;--ok:#2ecc8f;--bad:#ef5b6b;--bd:#244067}
+[data-theme=light]{--bg:#eef5fb;--card:#fff;--card2:#e3eef8;--tx:#0e2238;--mu:#587290;--ac:#0b8fa3;--ok:#13a56b;--bad:#d63b4c;--bd:#c9dbec}
+*{box-sizing:border-box;margin:0}
+body{font-family:Tahoma,"Segoe UI",sans-serif;background:var(--bg);color:var(--tx);min-height:100vh;line-height:1.7}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;padding:8px 14px;background:var(--card2);display:inline-flex;align-items:center;gap:6px;justify-content:center}
+button.pri{background:var(--ac);color:#04202a;font-weight:700}
+button.danger{background:var(--bad);color:#fff}
+header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:5}
+header h1{font-size:1.05rem}
+main{max-width:900px;margin:auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:16px;margin-bottom:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.col{display:grid;gap:10px;grid-template-columns:1fr}
+@media(min-width:640px){.col.c2{grid-template-columns:1fr 1fr}.col.c4{grid-template-columns:repeat(4,1fr)}.col.c3{grid-template-columns:repeat(3,1fr)}}
+label{display:block;font-size:.88rem;margin:8px 0 4px;color:var(--mu)}
+input,select,textarea{background:var(--card2);border:1px solid var(--bd);border-radius:10px;padding:9px 12px;width:100%}
+textarea{min-height:80px;resize:vertical}
+.tabs{display:flex;gap:8px;margin-bottom:14px}.tabs button{flex:1;padding:10px}.tabs .on{background:var(--ac);color:#04202a;font-weight:700}
+.badge{display:inline-block;padding:2px 10px;border-radius:20px;background:var(--card2);color:var(--ac);font-size:.8rem}
+.small{font-size:.85rem;color:var(--mu)}
+.opt-row{display:flex;gap:8px;align-items:center;margin:6px 0}.opt-row input[type=radio]{width:auto;accent-color:var(--ac)}
+.radio-line{display:flex;gap:18px}.radio-line label{display:flex;gap:6px;align-items:center;margin:0;color:var(--tx)}.radio-line input{width:auto;accent-color:var(--ac)}
+.hide{display:none!important}
+.err{color:var(--bad);min-height:1.5em;margin-top:6px}
+.ans{margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--card2);border-right:4px solid var(--ok);font-size:.92rem}
+#auth{max-width:420px;margin:8vh auto;padding:16px}
+#modal{position:fixed;inset:0;background:rgba(3,10,20,.8);display:none;align-items:center;justify-content:center;padding:12px;z-index:20}
+#modal.open{display:flex}
+.ic{flex:none}
+</style>
+</head>
+<body>
+
+<div id="auth" class="hide">
+  <div class="card">
+    <h2 style="text-align:center">لوحة تحكم المدير</h2>
+    <p class="small" style="text-align:center">منصة التقانة الأحيائية</p>
+    <label for="inUser">المعرف (Username)</label><input id="inUser" dir="ltr" autocapitalize="none" autocomplete="off">
+    <label for="inPass">كلمة السر</label><input id="inPass" type="password" dir="ltr">
+    <div class="err" id="authErr"></div>
+    <button class="pri" id="loginBtn" style="width:100%">دخول</button>
+  </div>
+</div>
+
+<div id="app" class="hide">
+  <header>
+    <h1>لوحة تحكم المدير</h1>
+    <div class="row"><button id="themeBtn" aria-label="تبديل الوضع"></button><button id="logoutBtn"></button></div>
+  </header>
+  <main>
+    <div class="tabs">
+      <button id="tab-lectures" class="on" onclick="showTab('lectures')">إدارة المحاضرات</button>
+      <button id="tab-questions" onclick="showTab('questions')">إدارة الأسئلة</button>
+      <button id="tab-exams" onclick="showTab('exams')">مواعيد الامتحانات</button>
+    </div>
+
+    <!-- ===== 1) إدارة المحاضرات ===== -->
+    <section id="pane-lectures">
+      <form class="card" id="lForm" onsubmit="return false">
+        <b id="lFormTitle">إضافة محاضرة جديدة</b>
+        <div class="col c4">
+          <div><label for="lSubject">المادة</label><select id="lSubject"></select></div>
+          <div><label for="lSide">القسم</label><select id="lSide"><option value="theory">الجانب النظري</option><option value="practical">الجانب العملي</option></select></div>
+          <div><label for="lNum">رقم المحاضرة</label><input type="number" id="lNum" min="1" step="1"></div>
+          <div><label for="lTitle">عنوان المحاضرة (اختياري)</label><input id="lTitle" placeholder="مثال: محاضرة 1"></div>
+        </div>
+        <div class="err" id="lErr"></div>
+        <div class="row"><button class="pri" id="lSave" type="button"></button><button id="lCancel" type="button" class="hide">إلغاء التعديل</button></div>
+      </form>
+
+      <div class="card">
+        <div class="col c2">
+          <div><label for="flSubject">المادة</label><select id="flSubject"></select></div>
+          <div><label for="flSide">القسم</label><select id="flSide"><option value="">الكل</option><option value="theory">النظري</option><option value="practical">العملي</option></select></div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <span class="badge" id="lCount"></span>
+          <span class="badge hide" id="lShare"></span>
+        </div>
+      </div>
+      <div id="lList"></div>
+    </section>
+
+    <!-- ===== 2) إدارة الأسئلة ===== -->
+    <section id="pane-questions" class="hide">
+      <form class="card" id="qForm" onsubmit="return false">
+        <b id="qFormTitle">إضافة سؤال جديد</b>
+        <div class="col c4">
+          <div><label for="qSubject">المادة</label><select id="qSubject"></select></div>
+          <div><label for="qSide">القسم</label><select id="qSide"><option value="theory">الجانب النظري</option><option value="practical">الجانب العملي</option></select></div>
+          <div><label for="qLecture">المحاضرة</label><select id="qLecture"></select></div>
+          <div><label for="qType">نوع السؤال</label><select id="qType"><option value="mcq">اختيار من متعدد</option><option value="tf">صح أو خطأ</option><option value="essay">مقالي / كتابي قصير</option></select></div>
+        </div>
+        <label for="qText">نص السؤال</label><textarea id="qText"></textarea>
+        <div id="f-mcq"><label>الخيارات (حدد الإجابة الصحيحة)</label>
+          <div class="opt-row"><input type="radio" name="mcqAns" value="0"><input class="mcq-opt" placeholder="الخيار 1"></div>
+          <div class="opt-row"><input type="radio" name="mcqAns" value="1"><input class="mcq-opt" placeholder="الخيار 2"></div>
+          <div class="opt-row"><input type="radio" name="mcqAns" value="2"><input class="mcq-opt" placeholder="الخيار 3"></div>
+          <div class="opt-row"><input type="radio" name="mcqAns" value="3"><input class="mcq-opt" placeholder="الخيار 4"></div></div>
+        <div id="f-tf" class="hide"><label>الإجابة الصحيحة</label><div class="radio-line"><label><input type="radio" name="tfAns" value="true">صح</label><label><input type="radio" name="tfAns" value="false">خطأ</label></div></div>
+        <div id="f-essay" class="hide"><label for="essayAns">الجواب النموذجي</label><textarea id="essayAns"></textarea></div>
+        <label for="qExp" id="expLabel">سطر التفسير (اختياري)</label><input id="qExp">
+        <div class="err" id="qErr"></div>
+        <div class="row"><button class="pri" id="qSave" type="button"></button><button id="qCancel" type="button" class="hide">إلغاء التعديل</button></div>
+      </form>
+
+      <div class="card">
+        <div class="col c3">
+          <div><label for="fSubject">المادة</label><select id="fSubject"></select></div>
+          <div><label for="fSide">القسم</label><select id="fSide"><option value="">الكل</option><option value="theory">النظري</option><option value="practical">العملي</option></select></div>
+          <div><label for="fLecture">المحاضرة</label><select id="fLecture"></select></div>
+        </div>
+        <p style="margin-top:10px"><span class="badge" id="qCount"></span></p>
+      </div>
+      <div id="qList"></div>
+    </section>
+
+    <!-- ===== 3) مواعيد الامتحانات ===== -->
+    <section id="pane-exams" class="hide">
+      <form class="card" id="eForm" onsubmit="return false">
+        <b id="eFormTitle">نشر موعد امتحان</b>
+        <div class="col c4">
+          <div><label for="eSubject">المادة</label><select id="eSubject"></select></div>
+          <div><label for="eSide">القسم</label><select id="eSide"><option value="theory">نظري</option><option value="practical">عملي</option></select></div>
+          <div><label for="eKind">نوع الامتحان</label><select id="eKind"><option value="monthly">شهري</option><option value="final">فاينل</option></select></div>
+          <div><label for="eDate">التاريخ</label><input type="date" id="eDate"></div>
+        </div>
+        <div class="err" id="eErr"></div>
+        <div class="row"><button class="pri" id="eSave" type="button"></button><button id="eCancel" type="button" class="hide">إلغاء التعديل</button></div>
+      </form>
+      <div id="eList"></div>
+    </section>
+  </main>
+</div>
+
+<div id="modal"><div class="card" style="max-width:380px;width:100%;margin:0"><p id="modalText"></p><div class="row" style="margin-top:14px"><button class="danger" id="modalOk">تأكيد الحذف</button><button id="modalNo">إلغاء</button></div></div></div>
+
+<script>
+/* ===== إعدادات الربط مع Firebase ===== */
+const USE_MOCK_BACKEND = true; // غيّرها إلى false بعد ربط Firebase
+const MOCK_ADMIN = {username:'admin', password:'admin123'};
+
+const AdminAPI = {
+  _g(c){ try{return JSON.parse(localStorage.getItem('bio_'+c))||[]}catch(e){return[]} },
+  _s(c,v){ localStorage.setItem('bio_'+c, JSON.stringify(v)); },
+  _upsert(c,item){ const a=this._g(c),i=a.findIndex(x=>x.id===item.id); i>=0?a[i]=item:a.push(item); this._s(c,a); return item; },
+  _del(c,id){ this._s(c,this._g(c).filter(x=>x.id!==id)); },
+  async signIn(u,p){
+    if(u!==MOCK_ADMIN.username||p!==MOCK_ADMIN.password) throw new Error('المعرف أو كلمة السر غير صحيحة');
+    localStorage.setItem('bio_admin_session',u); return {username:u}; },
+  signOut(){ localStorage.removeItem('bio_admin_session'); },
+  current(){ return localStorage.getItem('bio_admin_session'); },
+
+  // lectures: {id, subjectId, side, num, title}
+  async listLectures(){ return this._g('lectures'); },
+  async saveLecture(l){ return this._upsert('lectures',l); },
+  async deleteLecture(id){
+    const lec=this._g('lectures').find(x=>x.id===id);
+    this._del('lectures',id);
+    if(lec){
+      const remQs=this._g('questions').filter(q=>!((q.lectureId&&q.lectureId===id)||(!q.lectureId&&q.subjectId===lec.subjectId&&q.side===lec.side&&Number(q.lectureNum)===Number(lec.num))));
+      this._s('questions',remQs);
+    }
+  },
+
+  // questions: {id, subjectId, side, lectureId, lectureNum, type, q, options, answer, exp}
+  async listQuestions(){ return this._g('questions'); },
+  async saveQuestion(q){ return this._upsert('questions',q); },
+  async deleteQuestion(id){ return this._del('questions',id); },
+
+  // exam_schedules: {id, subjectId, side, kind, date}
+  async listExams(){ return this._g('exam_schedules'); },
+  async saveExam(e){ return this._upsert('exam_schedules',e); },
+  async deleteExam(id){ return this._del('exam_schedules',id); }
+};
+
+/* ===== ثوابت وأدوات ===== */
+const SUBJECTS=[['virology','فايروسات'],['physiology','فسلجة حيوان'],['molecular','البايلوجي الجزيئي'],['bacteria','بكتيريا مرضية'],['parasitology','طفيليات طبية'],['fermentation','تقنيات التخمر']];
+const SIDE={theory:'الجانب النظري',practical:'الجانب العملي'}, KIND={monthly:'شهري',final:'فاينل'}, TYPE={mcq:'اختيار من متعدد',tf:'صح أو خطأ',essay:'مقالي'};
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const subj=id=>(SUBJECTS.find(s=>s[0]===id)||[,id])[1];
+const svg=d=>`<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const IC={edit:svg('<path d="M4 20h4L19 9l-4-4L4 16z"/>'),trash:svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),plus:svg('<path d="M12 5v14M5 12h14"/>'),
+  out:svg('<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>'),moon:svg('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
+  sun:svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>'),save:svg('<path d="M5 12l5 5 9-10"/>')};
+const opts=(arr,all)=>(all?'<option value="">الكل</option>':'')+arr.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');
+let editL=null, editQ=null, editE=null, pendingDel=null;
+
+/* ===== الدخول والثيم ===== */
+$('#loginBtn').onclick=async()=>{
+  try{ await AdminAPI.signIn($('#inUser').value.trim(),$('#inPass').value); boot(); }
+  catch(e){ $('#authErr').textContent=e.message; } };
+$('#logoutBtn').onclick=()=>{ AdminAPI.signOut(); boot(); };
+function setTheme(t){ document.documentElement.dataset.theme=t; $('#themeBtn').innerHTML=t=='dark'?IC.moon:IC.sun; try{localStorage.setItem('bio_theme',t)}catch(e){} }
+$('#themeBtn').onclick=()=>setTheme(document.documentElement.dataset.theme=='dark'?'light':'dark');
+function showTab(t){
+  ['lectures','questions','exams'].forEach(x=>{ $('#pane-'+x).classList.toggle('hide',x!==t); $('#tab-'+x).classList.toggle('on',x===t); });
+  if(t==='questions'){ syncQLectures(); syncFLectures(); renderQuestions(); }
+}
+
+/* ===== 1) إدارة المحاضرات ===== */
+async function suggestNextLecNum(){
+  if(editL) return;
+  const s=$('#lSubject').value, sd=$('#lSide').value;
+  const list=(await AdminAPI.listLectures()).filter(x=>x.subjectId===s&&x.side===sd);
+  const next=list.reduce((m,x)=>Math.max(m,Number(x.num)||0),0)+1;
+  $('#lNum').value=next;
+  $('#lTitle').placeholder='مثال: محاضرة '+next;
+}
+async function resetLForm(){
+  editL=null; $('#lTitle').value=''; $('#lErr').textContent='';
+  $('#lFormTitle').textContent='إضافة محاضرة جديدة'; $('#lSave').innerHTML=IC.plus+'إضافة المحاضرة'; $('#lCancel').classList.add('hide');
+  await suggestNextLecNum();
+}
+$('#lSubject').onchange=suggestNextLecNum;
+$('#lSide').onchange=suggestNextLecNum;
+$('#lCancel').onclick=resetLForm;
+
+$('#lSave').onclick=async()=>{
+  const subjectId=$('#lSubject').value, side=$('#lSide').value, num=parseInt($('#lNum').value,10);
+  const err=m=>{$('#lErr').textContent=m};
+  if(!num || num<1) return err('أدخل رقم محاضرة صحيح (1 أو أكثر)');
+  const all=await AdminAPI.listLectures();
+  const dup=all.find(x=>x.subjectId===subjectId && x.side===side && Number(x.num)===num && x.id!==editL);
+  if(dup) return err('يوجد محاضرة بنفس الرقم في هذا القسم مسبقاً');
+  const rawTitle=$('#lTitle').value.trim();
+  const title=rawTitle || ('محاضرة '+num);
+  const id=editL || `${subjectId}-${side[0]}-${Date.now().toString(36)}`;
+
+  // تحديث رقم المحاضرة في الأسئلة المرتبطة إذا تغيّر الرقم عند التعديل
+  if(editL){
+    const qs=await AdminAPI.listQuestions();
+    let changed=false;
+    qs.forEach(q=>{ if(q.lectureId===id && Number(q.lectureNum)!==num){ q.lectureNum=num; changed=true; } });
+    if(changed) AdminAPI._s('questions',qs);
+  }
+
+  await AdminAPI.saveLecture({id, subjectId, side, num, title});
+  await resetLForm();
+  await renderLectures();
+  await syncQLectures();
+  await syncFLectures();
+};
+
+async function renderLectures(){
+  const [s,sd]=[$('#flSubject').value,$('#flSide').value];
+  const all=await AdminAPI.listLectures();
+  const qs=await AdminAPI.listQuestions();
+  const list=all.filter(x=>(!s||x.subjectId===s)&&(!sd||x.side===sd))
+    .sort((a,b)=>a.subjectId.localeCompare(b.subjectId)||a.side.localeCompare(b.side)||Number(a.num)-Number(b.num));
+
+  $('#lCount').textContent='عدد المحاضرات: '+list.length;
+  const shareEl=$('#lShare');
+  if(s && sd && list.length){
+    const pct=(100/list.length);
+    shareEl.textContent='حصة كل محاضرة: '+(Number.isInteger(pct)?pct:pct.toFixed(1))+'%';
+    shareEl.classList.remove('hide');
+  } else {
+    shareEl.classList.add('hide');
+  }
+
+  $('#lList').innerHTML=list.length?list.map(l=>{
+    const qCnt=qs.filter(q=>(q.lectureId&&q.lectureId===l.id)||(!q.lectureId&&q.subjectId===l.subjectId&&q.side===l.side&&Number(q.lectureNum)===Number(l.num))).length;
+    return `<div class="card" id="lec-admin-${l.id}">
+      <div class="row" style="justify-content:space-between">
+        <b>${esc(l.title)}</b>
+        <span class="badge">الأسئلة: ${qCnt}</span>
+      </div>
+      <div class="small" style="margin-top:4px">${subj(l.subjectId)} - ${SIDE[l.side]} (رقم ${l.num})</div>
+      <div class="row" style="margin-top:10px">
+        <button onclick="editLecture('${l.id}')">${IC.edit}تعديل</button>
+        <button class="danger" onclick="askDelete('l','${l.id}',${qCnt})">${IC.trash}حذف</button>
+      </div>
+    </div>`;
+  }).join(''):'<div class="card small">لا توجد محاضرات مضافة بعد. أضف أول محاضرة من النموذج أعلاه.</div>';
+}
+
+async function editLecture(id){
+  const l=(await AdminAPI.listLectures()).find(x=>x.id===id);
+  if(!l) return;
+  editL=id;
+  $('#lSubject').value=l.subjectId; $('#lSide').value=l.side; $('#lNum').value=l.num; $('#lTitle').value=l.title;
+  $('#lErr').textContent=''; $('#lFormTitle').textContent='تعديل المحاضرة';
+  $('#lSave').innerHTML=IC.save+'حفظ التعديل'; $('#lCancel').classList.remove('hide');
+  scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ===== 2) إدارة الأسئلة (مرتبطة بالمحاضرات المضافة فقط) ===== */
+async function syncQLectures(selectedNumOrId){
+  const s=$('#qSubject').value, sd=$('#qSide').value;
+  const list=(await AdminAPI.listLectures())
+    .filter(x=>x.subjectId===s && x.side===sd)
+    .sort((a,b)=>Number(a.num)-Number(b.num));
+  const sel=$('#qLecture');
+  if(!list.length){
+    sel.innerHTML='<option value="">لا توجد محاضرات — أضف محاضرة أولاً</option>';
+    return;
+  }
+  sel.innerHTML=list.map(l=>`<option value="${l.id}" data-num="${l.num}">${esc(l.title)}</option>`).join('');
+  if(selectedNumOrId){
+    const byId=list.find(x=>x.id===selectedNumOrId);
+    const byNum=list.find(x=>Number(x.num)===Number(selectedNumOrId));
+    if(byId) sel.value=byId.id;
+    else if(byNum) sel.value=byNum.id;
+  }
+}
+
+async function syncFLectures(){
+  const s=$('#fSubject').value, sd=$('#fSide').value;
+  const list=(await AdminAPI.listLectures())
+    .filter(x=>(!s||x.subjectId===s)&&(!sd||x.side===sd))
+    .sort((a,b)=>Number(a.num)-Number(b.num));
+  const nums=[...new Set(list.map(l=>Number(l.num)))].sort((a,b)=>a-b);
+  $('#fLecture').innerHTML='<option value="">الكل</option>'+nums.map(n=>`<option value="${n}">محاضرة ${n}</option>`).join('');
+}
+
+function syncType(){ const t=$('#qType').value; ['mcq','tf','essay'].forEach(x=>$('#f-'+x).classList.toggle('hide',x!==t));
+  $('#expLabel').textContent=t=='essay'?'ملاحظة / تفسير (اختياري)':'سطر التفسير (اختياري)'; }
+async function resetQForm(){ editQ=null; $('#qText').value='';$('#essayAns').value='';$('#qExp').value='';$('#qErr').textContent='';
+  $$('.mcq-opt').forEach(i=>i.value=''); $$('#qForm input[type=radio]').forEach(r=>r.checked=false);
+  $('#qFormTitle').textContent='إضافة سؤال جديد'; $('#qSave').innerHTML=IC.plus+'حفظ السؤال'; $('#qCancel').classList.add('hide'); syncType(); await syncQLectures(); }
+$('#qType').onchange=syncType; $('#qCancel').onclick=resetQForm;
+$('#qSubject').onchange=()=>syncQLectures(); $('#qSide').onchange=()=>syncQLectures();
+
+$('#qSave').onclick=async()=>{
+  const type=$('#qType').value, q=$('#qText').value.trim(), lecId=$('#qLecture').value, err=m=>{$('#qErr').textContent=m};
+  if(!lecId) return err('أضف محاضرة أولاً من تبويب «إدارة المحاضرات»');
+  if(!q) return err('اكتب نص السؤال');
+  const lec=(await AdminAPI.listLectures()).find(x=>x.id===lecId);
+  const lecNum=lec?Number(lec.num):1;
+  const item={id:editQ||`${$('#qSubject').value}-${$('#qSide').value[0]}${lecNum}-${Date.now().toString(36)}`,
+    subjectId:$('#qSubject').value, side:$('#qSide').value, lectureId:lecId, lectureNum:lecNum, type, q, exp:$('#qExp').value.trim()};
+  if(type==='mcq'){ item.options=$$('.mcq-opt').map(i=>i.value.trim()); const r=document.querySelector('[name=mcqAns]:checked');
+    if(item.options.some(o=>!o)) return err('اكتب الخيارات الأربعة'); if(!r) return err('حدد الإجابة الصحيحة'); item.answer=+r.value; }
+  if(type==='tf'){ const r=document.querySelector('[name=tfAns]:checked'); if(!r) return err('حدد صح أو خطأ'); item.answer=r.value==='true'; }
+  if(type==='essay'){ item.answer=$('#essayAns').value.trim(); if(!item.answer) return err('اكتب الجواب النموذجي'); }
+  await AdminAPI.saveQuestion(item); resetQForm(); renderQuestions(); renderLectures(); };
+
+async function renderQuestions(){
+  const [s,sd,l]=[$('#fSubject').value,$('#fSide').value,$('#fLecture').value];
+  const lecs=await AdminAPI.listLectures();
+  const list=(await AdminAPI.listQuestions()).filter(x=>(!s||x.subjectId===s)&&(!sd||x.side===sd)&&(!l||x.lectureNum==l))
+    .sort((a,b)=>a.subjectId.localeCompare(b.subjectId)||a.lectureNum-b.lectureNum);
+  $('#qCount').textContent='عدد الأسئلة: '+list.length;
+  $('#qList').innerHTML=list.length?list.map(x=>{
+    const ans=x.type==='mcq'?esc(x.options[x.answer]):x.type==='tf'?(x.answer?'صح':'خطأ'):esc(x.answer);
+    const lecObj=lecs.find(m=>(x.lectureId&&m.id===x.lectureId)||(!x.lectureId&&m.subjectId===x.subjectId&&m.side===x.side&&Number(m.num)===Number(x.lectureNum)));
+    const lecName=lecObj?esc(lecObj.title):('محاضرة '+x.lectureNum);
+    return `<div class="card question-card" id="q-${x.id}"><div class="row"><span class="badge">${TYPE[x.type]}</span><span class="small">${subj(x.subjectId)} - ${SIDE[x.side]} - ${lecName}</span></div>
+    <p style="margin-top:8px">${esc(x.q)}</p><div class="ans">الجواب: ${ans}</div>
+    <div class="row" style="margin-top:10px"><button onclick="editQuestion('${x.id}')">${IC.edit}تعديل</button><button class="danger" onclick="askDelete('q','${x.id}')">${IC.trash}حذف</button></div></div>`}).join('')
+    :'<div class="card small">لا توجد أسئلة مطابقة.</div>'; }
+
+async function editQuestion(id){
+  const x=(await AdminAPI.listQuestions()).find(q=>q.id===id); await resetQForm(); editQ=id;
+  $('#qSubject').value=x.subjectId;$('#qSide').value=x.side;
+  await syncQLectures(x.lectureId||x.lectureNum);
+  $('#qType').value=x.type;$('#qText').value=x.q;$('#qExp').value=x.exp||'';
+  if(x.type==='mcq'){ $$('.mcq-opt').forEach((i,n)=>i.value=x.options[n]); document.querySelector(`[name=mcqAns][value="${x.answer}"]`).checked=true; }
+  if(x.type==='tf') document.querySelector(`[name=tfAns][value="${x.answer}"]`).checked=true;
+  if(x.type==='essay') $('#essayAns').value=x.answer;
+  syncType(); $('#qFormTitle').textContent='تعديل السؤال'; $('#qSave').innerHTML=IC.save+'حفظ التعديل'; $('#qCancel').classList.remove('hide'); scrollTo({top:0,behavior:'smooth'}); }
+
+/* ===== 3) مواعيد الامتحانات ===== */
+function resetEForm(){ editE=null; $('#eDate').value=''; $('#eErr').textContent=''; $('#eFormTitle').textContent='نشر موعد امتحان';
+  $('#eSave').innerHTML=IC.plus+'نشر الموعد'; $('#eCancel').classList.add('hide'); }
+$('#eCancel').onclick=resetEForm;
+$('#eSave').onclick=async()=>{
+  if(!$('#eDate').value) return $('#eErr').textContent='اختر تاريخ الامتحان';
+  await AdminAPI.saveExam({id:editE||'ex-'+Date.now().toString(36),subjectId:$('#eSubject').value,side:$('#eSide').value,kind:$('#eKind').value,date:$('#eDate').value});
+  resetEForm(); renderExams(); };
+async function renderExams(){
+  const list=(await AdminAPI.listExams()).sort((a,b)=>a.date.localeCompare(b.date));
+  $('#eList').innerHTML=list.length?list.map(e=>`<div class="card exam-card" id="e-${e.id}"><b>${subj(e.subjectId)}</b>
+    <div class="row" style="margin-top:6px"><span class="badge">امتحان ${KIND[e.kind]} ${e.side=='theory'?'نظري':'عملي'}</span><span class="small" dir="ltr">${e.date}</span></div>
+    <div class="row" style="margin-top:10px"><button onclick="editExam('${e.id}')">${IC.edit}تعديل</button><button class="danger" onclick="askDelete('e','${e.id}')">${IC.trash}حذف / إخفاء</button></div></div>`).join('')
+    :'<div class="card small">لا توجد مواعيد منشورة، ولن يظهر أي موعد في الصفحة الرئيسية.</div>'; }
+async function editExam(id){ const e=(await AdminAPI.listExams()).find(x=>x.id===id); resetEForm(); editE=id;
+  $('#eSubject').value=e.subjectId;$('#eSide').value=e.side;$('#eKind').value=e.kind;$('#eDate').value=e.date;
+  $('#eFormTitle').textContent='تعديل الموعد'; $('#eSave').innerHTML=IC.save+'حفظ التعديل'; $('#eCancel').classList.remove('hide'); scrollTo({top:0,behavior:'smooth'}); }
+
+/* ===== نافذة تأكيد الحذف ===== */
+function askDelete(kind,id,qCnt=0){
+  pendingDel={kind,id};
+  $('#modalText').textContent=kind==='l'
+    ?(qCnt?`هل تريد حذف هذه المحاضرة وجميع الأسئلة المرتبطة بها (${qCnt} سؤال)؟`:'هل تريد حذف هذه المحاضرة نهائياً؟')
+    :(kind==='q'?'هل تريد حذف هذا السؤال نهائياً؟':'هل تريد حذف هذا الموعد وإخفاءه من الصفحة الرئيسية؟');
+  $('#modal').classList.add('open');
+}
+$('#modalNo').onclick=()=>$('#modal').classList.remove('open');
+$('#modalOk').onclick=async()=>{ const {kind,id}=pendingDel; $('#modal').classList.remove('open');
+  if(kind==='l'){ await AdminAPI.deleteLecture(id); await resetLForm(); await renderLectures(); await syncQLectures(); await syncFLectures(); renderQuestions(); }
+  else if(kind==='q'){ await AdminAPI.deleteQuestion(id); renderQuestions(); renderLectures(); }
+  else { await AdminAPI.deleteExam(id); renderExams(); } };
+
+/* ===== التشغيل ===== */
+async function boot(){
+  const on=!!AdminAPI.current();
+  $('#auth').classList.toggle('hide',on); $('#app').classList.toggle('hide',!on);
+  if(on){
+    await resetLForm(); await renderLectures();
+    await syncFLectures(); await resetQForm(); renderQuestions();
+    resetEForm(); renderExams();
+  }
+}
+$('#logoutBtn').innerHTML=IC.out+'خروج';
+$('#lSubject').innerHTML=opts(SUBJECTS); $('#qSubject').innerHTML=opts(SUBJECTS); $('#eSubject').innerHTML=opts(SUBJECTS);
+$('#flSubject').innerHTML=opts(SUBJECTS,true); $('#fSubject').innerHTML=opts(SUBJECTS,true);
+['flSubject','flSide'].forEach(i=>$('#'+i).onchange=renderLectures);
+$('#fSubject').onchange=async()=>{ await syncFLectures(); renderQuestions(); };
+$('#fSide').onchange=async()=>{ await syncFLectures(); renderQuestions(); };
+$('#fLecture').onchange=renderQuestions;
+setTheme((()=>{try{return localStorage.getItem('bio_theme')}catch(e){}})()||'dark');
+boot();
+</script>
+</body>
+</html>
