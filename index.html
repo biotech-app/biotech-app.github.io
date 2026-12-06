@@ -15,8 +15,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <style>
-
-  #loader::before {
+#loader::before {
   content: "";
   display: block;
   width: 34px;
@@ -28,7 +27,7 @@
   animation: spin 0.8s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
-  
+
 :root{--bg:#0a1628;--card:#122340;--card2:#1a3052;--tx:#e8f1fa;--mu:#8fa6c2;--ac:#22c3d6;--ok:#2ecc8f;--bad:#ef5b6b;--bd:#244067}
 [data-theme=light]{--bg:#eef5fb;--card:#fff;--card2:#e3eef8;--tx:#0e2238;--mu:#587290;--ac:#0b8fa3;--ok:#13a56b;--bad:#d63b4c;--bd:#c9dbec}
 *{box-sizing:border-box;margin:0}
@@ -56,6 +55,11 @@ main{max-width:900px;margin:auto;padding:16px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .lecture{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 input,select{background:var(--card2);border:1px solid var(--bd);border-radius:10px;padding:9px 12px;width:100%}
+.pass-wrap{position:relative;display:flex;align-items:center}
+.pass-wrap input{padding-right:42px}
+.pass-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:transparent;border:0;padding:6px;color:var(--mu);display:flex;align-items:center;justify-content:center;border-radius:8px}
+.pass-eye:hover{color:var(--tx);background:rgba(127,127,127,.12)}
+.pass-eye .ic{margin-left:0}
 .modal-bg{position:fixed;inset:0;background:rgba(3,10,20,.8);display:none;align-items:center;justify-content:center;padding:12px;z-index:20}
 .modal-bg.open{display:flex}
 .qbox{background:var(--card);border-radius:18px;padding:20px;width:100%;max-width:560px;max-height:92vh;overflow:auto;border:1px solid var(--bd)}
@@ -75,12 +79,17 @@ input,select{background:var(--card2);border:1px solid var(--bd);border-radius:10
 <div id="loader">جاري الاتصال بالمنصة...</div>
 
 <div id="auth" class="hide">
-  <form class="card" id="authForm" onsubmit="return false">
+  <form class="card" id="authForm">
     <h2 style="text-align:center">منصة التقانة الأحيائية</h2>
     <p class="small" style="text-align:center">كلية العلوم التطبيقية - الكورس الأول</p>
     <div class="tabs"><button type="button" id="tabLogin" class="on">تسجيل الدخول</button><button type="button" id="tabSignup">حساب جديد</button></div>
-    <label for="inUser">المعرف (Username بالإنجليزي)</label><input id="inUser" name="username" dir="ltr" autocapitalize="none" autocomplete="username">
-    <label for="inPass">كلمة السر</label><input id="inPass" name="password" type="password" dir="ltr" autocomplete="current-password">
+    <label for="inUser">المعرف (Username بالإنجليزي)</label>
+    <input id="inUser" name="username" dir="ltr" autocapitalize="none" autocomplete="username">
+    <label for="inPass">كلمة السر</label>
+    <div class="pass-wrap">
+      <input id="inPass" name="password" type="text" dir="ltr" autocomplete="current-password">
+      <button type="button" class="pass-eye" id="togglePass" aria-label="إخفاء كلمة السر" title="إخفاء كلمة السر"></button>
+    </div>
     <div class="err" id="authErr"></div>
     <button type="submit" class="pri" id="authBtn" style="width:100%;margin-top:6px">دخول</button>
     <p class="small hide" id="authNote" style="margin-top:10px">يرجى حفظ معرّفك وكلمة السر بلقطة شاشة، فلا يوجد استرجاع تلقائي للحساب.</p>
@@ -158,8 +167,14 @@ function arabicAuthError(err){
   return err.message || 'حدث خطأ أثناء الاتصال';
 }
 
-const saveLocalCred = (username, pass) => {
+const saveLocalCred = async (username, pass) => {
   try { localStorage.setItem('bio_cred', JSON.stringify({ username, pass })); } catch(e) {}
+  try {
+    if (window.PasswordCredential) {
+      const cred = new PasswordCredential({ id: username, password: pass, name: username });
+      await navigator.credentials.store(cred);
+    }
+  } catch(e) {}
 };
 
 const Auth = {
@@ -171,7 +186,7 @@ const Auth = {
       await db.collection('users').doc(cred.user.uid).set({
         name: username, username, createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
-      saveLocalCred(username, pass);
+      await saveLocalCred(username, pass);
       return { uid: cred.user.uid, username };
     }catch(e){ throw new Error(arabicAuthError(e)); }
   },
@@ -181,7 +196,7 @@ const Auth = {
     }
     try{
       const cred = await auth.signInWithEmailAndPassword(toEmail(username), pass);
-      saveLocalCred(username, pass);
+      await saveLocalCred(username, pass);
       return { uid: cred.user.uid, username };
     }catch(e){ throw new Error(arabicAuthError(e)); }
   },
@@ -289,7 +304,9 @@ const IC={
   check:svg('<path d="M5 12l5 5 9-10"/>'),
   x:svg('<path d="M6 6l12 12M18 6L6 18"/>'),
   moon:svg('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
-  sun:svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>')
+  sun:svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>'),
+  eye:svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>'),
+  eyeOff:svg('<path d="M17.94 17.94A10.9 10.9 0 0 1 12 19c-6.4 0-10-7-10-7a21.8 21.8 0 0 1 5.06-5.94M9.9 4.24A9.1 9.1 0 0 1 12 4c6.4 0 10 7 10 7a21.8 21.8 0 0 1-2.16 3.19M1 1l22 22"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/>')
 };
 
 let route={page:'home',sid:null,tab:'theory'};
@@ -378,20 +395,28 @@ function copyText(txt, btn){
 
 function askLogout(){ $('#logoutModal').classList.add('open'); }
 $('#logoutCancel').onclick = () => $('#logoutModal').classList.remove('open');
-$('#logoutConfirm').onclick = () => { $('#logoutModal').classList.remove('open'); Auth.signOut(); };
+$('#logoutConfirm').onclick = () => {
+  $('#logoutModal').classList.remove('open');
+  route = { page: 'home', sid: null, tab: 'theory' };
+  $('#view').innerHTML = '';
+  Auth.signOut();
+};
 
 /* ============ إدارة التنقل وزر الرجوع في النظام ============ */
 let historyReady = false;
 function initHistory(){
-  if(historyReady) return;
+  if(historyReady){
+    history.replaceState({ p: 'home' }, '', '#home');
+    return;
+  }
   historyReady = true;
-  history.replaceState({ p: 'guard' }, '');
-  history.pushState({ p: 'home' }, '');
+  history.replaceState({ p: 'guard' }, '', location.pathname);
+  history.pushState({ p: 'home' }, '', '#home');
 }
 
 function openSubject(id){
   route = { page: 'subject', sid: id, tab: 'theory' };
-  history.pushState({ p: 'subject', sid: id }, '');
+  history.pushState({ p: 'subject', sid: id }, '', '#subject');
   render();
   scrollTo(0, 0);
 }
@@ -400,14 +425,14 @@ function openAccount(){
   if(route.page === 'account') return;
   showSavedPass = false;
   route = { page: 'account', sid: null, tab: 'theory' };
-  history.pushState({ p: 'account' }, '');
+  history.pushState({ p: 'account' }, '', '#account');
   render();
   scrollTo(0, 0);
 }
 
 $('#exitCancel').onclick = () => {
   $('#exitModal').classList.remove('open');
-  history.pushState({ p: 'home' }, '');
+  history.pushState({ p: 'home' }, '', '#home');
 };
 $('#exitConfirm').onclick = () => {
   $('#exitModal').classList.remove('open');
@@ -418,23 +443,20 @@ $('#exitConfirm').onclick = () => {
 window.addEventListener('popstate', () => {
   if($('#app').classList.contains('hide')) return;
 
-  // 1) إذا كانت أي نافذة مفتوحة، أغلقها أولاً
   const openModals = ['#quiz', '#resetModal', '#logoutModal', '#exitModal'].filter(s => $(s).classList.contains('open'));
   if(openModals.length){
     openModals.forEach(s => $(s).classList.remove('open'));
-    history.pushState({ p: route.page, sid: route.sid }, '');
+    history.pushState({ p: route.page, sid: route.sid }, '', '#' + route.page);
     render();
     return;
   }
 
-  // 2) إذا كان داخل مادة أو صفحة الحساب، ارجع للرئيسية
   if(route.page !== 'home'){
     route = { page: 'home', sid: null, tab: 'theory' };
     render();
     return;
   }
 
-  // 3) إذا كان في الرئيسية، اعرض تأكيد الخروج من التطبيق
   $('#exitModal').classList.add('open');
 });
 
@@ -479,7 +501,7 @@ function subjectView(s){
   <div class="lecture" id="lectures-${s.id}-${side}">${listHtml}</div>`;
 }
 
-  function setTab(t){route.tab=t;render()}
+function setTab(t){route.tab=t;render()}
 
 /* ============ تصفير التقدّم للقسم ============ */
 let pendingReset=null;
@@ -558,15 +580,28 @@ function endRound(){
 }
 
 /* ============ 5) الدخول والإنشاء والثيم ============ */
+function setPassVisible(vis){
+  const inp = $('#inPass'), btn = $('#togglePass');
+  inp.type = vis ? 'text' : 'password';
+  btn.innerHTML = vis ? IC.eye : IC.eyeOff;
+  btn.setAttribute('aria-label', vis ? 'إخفاء كلمة السر' : 'إظهار كلمة السر');
+  btn.title = vis ? 'إخفاء كلمة السر' : 'إظهار كلمة السر';
+}
+$('#togglePass').onclick = () => setPassVisible($('#inPass').type === 'password');
+setPassVisible(true);
+
 let mode='login';
 function setMode(m){
   mode=m; $('#tabLogin').classList.toggle('on',m=='login'); $('#tabSignup').classList.toggle('on',m=='signup');
   $('#authNote').classList.toggle('hide',m=='login');
   $('#inPass').setAttribute('autocomplete', m=='login' ? 'current-password' : 'new-password');
   $('#authBtn').textContent=m=='login'?'دخول':'إنشاء الحساب'; $('#authErr').textContent='';
+  setPassVisible(true);
 }
 $('#tabLogin').onclick=()=>setMode('login'); $('#tabSignup').onclick=()=>setMode('signup');
-$('#authBtn').onclick=async()=>{
+
+$('#authForm').onsubmit=async(e)=>{
+  e.preventDefault();
   const u=$('#inUser').value.trim().replace(/^@+/,'').toLowerCase(), p=$('#inPass').value;
   const btn=$('#authBtn');
   try{
@@ -596,15 +631,23 @@ auth.onAuthStateChanged(async user => {
       await Auth.signOut();
       return;
     }
+    route = {page:'home',sid:null,tab:'theory'};
+    showSavedPass = false;
     $('#auth').classList.add('hide');
     $('#app').classList.remove('hide');
-    route = {page:'home',sid:null,tab:'theory'};
+    render();
     initHistory();
     await startCloudSync(user);
     render();
   } else {
     stopListeners();
     State.answers = {};
+    route = {page:'home',sid:null,tab:'theory'};
+    showSavedPass = false;
+    $('#view').innerHTML = '';
+    $('#inUser').value = '';
+    $('#inPass').value = '';
+    setPassVisible(true);
     $('#app').classList.add('hide');
     $('#auth').classList.remove('hide');
   }
