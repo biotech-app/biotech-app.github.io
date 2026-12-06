@@ -79,7 +79,7 @@ input,select{background:var(--card2);border:1px solid var(--bd);border-radius:10
 <div id="loader">جاري الاتصال بالمنصة...</div>
 
 <div id="auth" class="hide">
-  <form class="card" id="authForm">
+  <form class="card" id="authForm" onsubmit="return false">
     <h2 style="text-align:center">منصة التقانة الأحيائية</h2>
     <p class="small" style="text-align:center">كلية العلوم التطبيقية - الكورس الأول</p>
     <div class="tabs"><button type="button" id="tabLogin" class="on">تسجيل الدخول</button><button type="button" id="tabSignup">حساب جديد</button></div>
@@ -129,12 +129,11 @@ input,select{background:var(--card2);border:1px solid var(--bd);border-radius:10
 </div>
 
 <div id="exitModal" class="modal-bg">
-  <div class="qbox" style="max-width:380px">
+  <div class="qbox" style="max-width:380px;text-align:center">
     <h3>الخروج من التطبيق</h3>
-    <p style="margin:10px 0">هل تريد الخروج من منصة التقانة الأحيائية؟</p>
+    <p style="margin:10px 0">اضغط على <b>زر الرجوع في جهازك</b> مرة أخرى للخروج من المنصة.</p>
     <div class="row" style="margin-top:14px">
-      <button class="danger" id="exitConfirm" style="flex:1">نعم، خروج</button>
-      <button id="exitCancel" style="flex:1">البقاء</button>
+      <button class="pri" id="exitCancel" style="width:100%">البقاء في التطبيق</button>
     </div>
   </div>
 </div>
@@ -167,14 +166,8 @@ function arabicAuthError(err){
   return err.message || 'حدث خطأ أثناء الاتصال';
 }
 
-const saveLocalCred = async (username, pass) => {
+const saveLocalCred = (username, pass) => {
   try { localStorage.setItem('bio_cred', JSON.stringify({ username, pass })); } catch(e) {}
-  try {
-    if (window.PasswordCredential) {
-      const cred = new PasswordCredential({ id: username, password: pass, name: username });
-      await navigator.credentials.store(cred);
-    }
-  } catch(e) {}
 };
 
 const Auth = {
@@ -186,7 +179,7 @@ const Auth = {
       await db.collection('users').doc(cred.user.uid).set({
         name: username, username, createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
-      await saveLocalCred(username, pass);
+      saveLocalCred(username, pass);
       return { uid: cred.user.uid, username };
     }catch(e){ throw new Error(arabicAuthError(e)); }
   },
@@ -196,7 +189,7 @@ const Auth = {
     }
     try{
       const cred = await auth.signInWithEmailAndPassword(toEmail(username), pass);
-      await saveLocalCred(username, pass);
+      saveLocalCred(username, pass);
       return { uid: cred.user.uid, username };
     }catch(e){ throw new Error(arabicAuthError(e)); }
   },
@@ -402,61 +395,108 @@ $('#logoutConfirm').onclick = () => {
   Auth.signOut();
 };
 
-/* ============ إدارة التنقل وزر الرجوع في النظام ============ */
-let historyReady = false;
+/* ============ إدارة التنقل وزر الرجوع في النظام (بدون تغيير الرابط) ============ */
+let historyReady = false, gestureArmed = false;
+
+function armHistoryWithGesture(){
+  if(gestureArmed) return;
+  gestureArmed = true;
+  if(route.page === 'home' && !$('#exitModal').classList.contains('open')){
+    history.replaceState({ p: 'guard' }, '');
+    history.pushState({ p: 'home' }, '');
+  }
+}
+document.addEventListener('pointerdown', armHistoryWithGesture, { once: true, capture: true });
+
 function initHistory(){
   if(historyReady){
-    history.replaceState({ p: 'home' }, '', '#home');
+    history.replaceState({ p: 'home' }, '');
     return;
   }
   historyReady = true;
-  history.replaceState({ p: 'guard' }, '', location.pathname);
-  history.pushState({ p: 'home' }, '', '#home');
+  history.replaceState({ p: 'guard' }, '');
+  history.pushState({ p: 'home' }, '');
 }
 
 function openSubject(id){
+  $('#exitModal').classList.remove('open');
+  if(history.state && history.state.p === 'guard'){
+    history.pushState({ p: 'home' }, '');
+  }
   route = { page: 'subject', sid: id, tab: 'theory' };
-  history.pushState({ p: 'subject', sid: id }, '', '#subject');
+  history.pushState({ p: 'subject', sid: id }, '');
   render();
   scrollTo(0, 0);
 }
 
 function openAccount(){
   if(route.page === 'account') return;
+  $('#exitModal').classList.remove('open');
+  if(history.state && history.state.p === 'guard'){
+    history.pushState({ p: 'home' }, '');
+  }
   showSavedPass = false;
   route = { page: 'account', sid: null, tab: 'theory' };
-  history.pushState({ p: 'account' }, '', '#account');
+  history.pushState({ p: 'account' }, '');
   render();
   scrollTo(0, 0);
 }
 
 $('#exitCancel').onclick = () => {
   $('#exitModal').classList.remove('open');
-  history.pushState({ p: 'home' }, '', '#home');
-};
-$('#exitConfirm').onclick = () => {
-  $('#exitModal').classList.remove('open');
-  window.close();
-  history.back();
+  if(history.state && history.state.p === 'guard'){
+    history.pushState({ p: 'home' }, '');
+  }
 };
 
-window.addEventListener('popstate', () => {
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState === 'visible' && $('#exitModal').classList.contains('open')){
+    $('#exitModal').classList.remove('open');
+    if(history.state && history.state.p === 'guard'){
+      history.pushState({ p: 'home' }, '');
+    }
+  }
+});
+
+window.addEventListener('popstate', (e) => {
   if($('#app').classList.contains('hide')) return;
 
-  const openModals = ['#quiz', '#resetModal', '#logoutModal', '#exitModal'].filter(s => $(s).classList.contains('open'));
-  if(openModals.length){
-    openModals.forEach(s => $(s).classList.remove('open'));
-    history.pushState({ p: route.page, sid: route.sid }, '', '#' + route.page);
+  const extraModals = ['#resetModal', '#logoutModal'].filter(s => $(s).classList.contains('open'));
+  if(extraModals.length){
+    extraModals.forEach(s => $(s).classList.remove('open'));
+    history.pushState({ p: route.page, sid: route.sid }, '');
+    return;
+  }
+
+  const st = e.state || {};
+  $('#exitModal').classList.remove('open');
+
+  if(st.p === 'quiz'){
+    return;
+  }
+
+  $('#quiz').classList.remove('open');
+
+  if(st.p === 'subject' && st.sid){
+    route = { page: 'subject', sid: st.sid, tab: route.tab || 'theory' };
     render();
     return;
   }
 
-  if(route.page !== 'home'){
+  if(st.p === 'account'){
+    route = { page: 'account', sid: null, tab: 'theory' };
+    render();
+    return;
+  }
+
+  if(st.p === 'home'){
     route = { page: 'home', sid: null, tab: 'theory' };
     render();
     return;
   }
 
+  route = { page: 'home', sid: null, tab: 'theory' };
+  render();
   $('#exitModal').classList.add('open');
 });
 
@@ -525,6 +565,7 @@ let Q={list:[],i:0,wrong:[],total:0,round:1};
 function startQuiz(sid,side,num){
   const l=DataService.getLectures(sid,side).find(x=>Number(x.num)===Number(num));
   $('#quiz').classList.add('open');
+  history.pushState({ p: 'quiz', sid }, '');
   if(!l || !l.questions.length){
     $('#quizBox').innerHTML=`<h3>${esc(l?l.title:'محاضرة '+num)}</h3><p style="margin:10px 0">لم تُضف أسئلة لهذه المحاضرة بعد.</p><button class="pri" onclick="closeQuiz()">إغلاق</button>`;
     return;
@@ -532,7 +573,11 @@ function startQuiz(sid,side,num){
   Q={list:[...l.questions],i:0,wrong:[],total:l.questions.length,round:1};
   showQ();
 }
-function closeQuiz(){$('#quiz').classList.remove('open');render()}
+function closeQuiz(){
+  $('#quiz').classList.remove('open');
+  render();
+  if(history.state && history.state.p === 'quiz') history.back();
+}
 function head(){return `<div class="row" style="justify-content:space-between"><span class="badge">${Q.round>1?'مراجعة الأخطاء':'سؤال'} ${Q.i+1}/${Q.list.length}</span><button onclick="closeQuiz()" aria-label="إغلاق">×</button></div>`}
 
 function showQ(){
@@ -615,7 +660,7 @@ $('#authForm').onsubmit=async(e)=>{
 };
 $('#accountBtn').onclick=openAccount;
 $('#backBtn').onclick=()=>{
-  if(history.state && history.state.p !== 'home') history.back();
+  if(history.state && (history.state.p === 'subject' || history.state.p === 'account')) history.back();
   else { route={page:'home',sid:null,tab:'theory'}; render(); }
 };
 function setTheme(t){document.documentElement.dataset.theme=t;$('#themeBtn').innerHTML=t=='dark'?IC.moon:IC.sun;try{localStorage.setItem('bio_theme',t)}catch(e){}}
