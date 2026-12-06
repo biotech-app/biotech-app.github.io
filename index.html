@@ -70,8 +70,11 @@ input,select{background:var(--card2);border:1px solid var(--bd);border-radius:10
 #auth label{display:block;margin:12px 0 4px;font-size:.9rem}
 .hide{display:none!important}
 .err{color:var(--bad);margin-top:8px;min-height:1.5em}
+.ok-msg{color:var(--ok);margin-top:8px;font-size:.88rem}
 .bar.red>i{background:var(--bad);opacity:.75}.ic{vertical-align:-3px;margin-left:4px}.lec-body{margin-top:8px}
 #loader{text-align:center;margin-top:20vh;color:var(--mu)}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(16px);background:var(--card2);color:var(--tx);border:1px solid var(--bd);padding:10px 18px;border-radius:24px;font-size:.9rem;box-shadow:0 8px 24px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:50;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 </style>
 </head>
 <body>
@@ -87,8 +90,8 @@ input,select{background:var(--card2);border:1px solid var(--bd);border-radius:10
     <input id="inUser" name="username" dir="ltr" autocapitalize="none" autocomplete="username">
     <label for="inPass">كلمة السر</label>
     <div class="pass-wrap">
-      <input id="inPass" name="password" type="text" dir="ltr" autocomplete="current-password">
-      <button type="button" class="pass-eye" id="togglePass" aria-label="إخفاء كلمة السر" title="إخفاء كلمة السر"></button>
+      <input id="inPass" name="password" type="password" dir="ltr" autocomplete="current-password">
+      <button type="button" class="pass-eye" id="togglePass" aria-label="إظهار كلمة السر" title="إظهار كلمة السر"></button>
     </div>
     <div class="err" id="authErr"></div>
     <button type="submit" class="pri" id="authBtn" style="width:100%;margin-top:6px">دخول</button>
@@ -99,12 +102,26 @@ input,select{background:var(--card2);border:1px solid var(--bd);border-radius:10
 <div id="app" class="hide">
   <header>
     <div class="row"><button id="backBtn" class="hide">→</button><h1 id="title">المواد الدراسية</h1></div>
-    <div class="row"><button id="themeBtn" title="تبديل الوضع" aria-label="تبديل الوضع"></button><button id="accountBtn">الحساب</button></div>
+    <div class="row">
+      <button id="examsBtn" class="sm" title="جدول الامتحانات">الامتحانات</button>
+      <button id="themeBtn" title="تبديل الوضع" aria-label="تبديل الوضع"></button>
+      <button id="accountBtn" class="sm">الحساب</button>
+    </div>
   </header>
   <main id="view"></main>
 </div>
 
 <div id="quiz" class="modal-bg"><div class="qbox" id="quizBox"></div></div>
+
+<div id="examsModal" class="modal-bg">
+  <div class="qbox" style="max-width:480px">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <h3>جدول الامتحانات القادمة</h3>
+      <button id="examsClose" aria-label="إغلاق">×</button>
+    </div>
+    <div id="examsModalBody"></div>
+  </div>
+</div>
 
 <div id="resetModal" class="modal-bg">
   <div class="qbox" style="max-width:400px">
@@ -120,7 +137,7 @@ input,select{background:var(--card2);border:1px solid var(--bd);border-radius:10
 <div id="logoutModal" class="modal-bg">
   <div class="qbox" style="max-width:400px">
     <h3>تأكيد تسجيل الخروج</h3>
-    <p style="margin:10px 0">تذكير مهم: تأكد من حفظ <b>معرّفك وكلمة المرور</b> قبل تسجيل الخروج حتى لا تفقد الوصول إلى تقدّمك.</p>
+    <p style="margin:10px 0">تذكير مهم: تأكد من تذكّر <b>معرّفك وكلمة المرور</b> قبل تسجيل الخروج حتى لا تفقد الوصول إلى تقدّمك.</p>
     <div class="row" style="margin-top:14px">
       <button class="danger" id="logoutConfirm" style="flex:1">نعم، تسجيل الخروج</button>
       <button id="logoutCancel" style="flex:1">إلغاء</button>
@@ -128,15 +145,7 @@ input,select{background:var(--card2);border:1px solid var(--bd);border-radius:10
   </div>
 </div>
 
-<div id="exitModal" class="modal-bg">
-  <div class="qbox" style="max-width:380px;text-align:center">
-    <h3>الخروج من التطبيق</h3>
-    <p style="margin:10px 0">اضغط على <b>زر الرجوع في جهازك</b> مرة أخرى للخروج من المنصة.</p>
-    <div class="row" style="margin-top:14px">
-      <button class="pri" id="exitCancel" style="width:100%">البقاء في التطبيق</button>
-    </div>
-  </div>
-</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script>
 /* ============ 1) تهيئة Firebase ============ */
@@ -157,18 +166,17 @@ const DOMAIN = '@colege100.app';
 const toEmail = u => u.includes('@') ? u : (u + DOMAIN);
 const fromEmail = e => (e || '').replace(DOMAIN, '');
 
+try { localStorage.removeItem('bio_cred'); } catch(e) {}
+
 function arabicAuthError(err){
   const c = err && err.code || '';
   if(c==='auth/email-already-in-use') return 'هذا المعرف مستخدم مسبقاً، اختر معرفاً آخر';
   if(c==='auth/invalid-credential' || c==='auth/user-not-found' || c==='auth/wrong-password') return 'المعرف أو كلمة السر غير صحيحة';
   if(c==='auth/weak-password') return 'كلمة السر ضعيفة (6 أحرف على الأقل)';
+  if(c==='auth/requires-recent-login') return 'يرجى تسجيل الخروج ثم الدخول مجدداً لتغيير كلمة المرور';
   if(c==='auth/network-request-failed') return 'تحقق من اتصالك بالإنترنت';
   return err.message || 'حدث خطأ أثناء الاتصال';
 }
-
-const saveLocalCred = (username, pass) => {
-  try { localStorage.setItem('bio_cred', JSON.stringify({ username, pass })); } catch(e) {}
-};
 
 const Auth = {
   async signUp(username, pass){
@@ -179,7 +187,6 @@ const Auth = {
       await db.collection('users').doc(cred.user.uid).set({
         name: username, username, createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
-      saveLocalCred(username, pass);
       return { uid: cred.user.uid, username };
     }catch(e){ throw new Error(arabicAuthError(e)); }
   },
@@ -189,14 +196,10 @@ const Auth = {
     }
     try{
       const cred = await auth.signInWithEmailAndPassword(toEmail(username), pass);
-      saveLocalCred(username, pass);
       return { uid: cred.user.uid, username };
     }catch(e){ throw new Error(arabicAuthError(e)); }
   },
-  signOut(){
-    try { localStorage.removeItem('bio_cred'); } catch(e) {}
-    return auth.signOut();
-  },
+  signOut(){ return auth.signOut(); },
   current(){ return auth.currentUser; }
 };
 
@@ -242,12 +245,19 @@ const DataService = {
     }catch(e){ console.error('خطأ حفظ الإجابة:', e); }
   },
   async resetSectionAnswers(subjectId, side){
-    const qids = State.questions
-      .filter(q => q.subjectId === subjectId && q.side === side)
-      .map(q => q.id);
-    if(!qids.length) return;
+    const activeQids = new Set(State.questions.map(q => q.id));
+    const targetQids = new Set(
+      State.questions
+        .filter(q => q.subjectId === subjectId && q.side === side)
+        .map(q => q.id)
+    );
+    const orphanPrefix = `${subjectId}-${side[0]}`;
+    Object.keys(State.answers).forEach(k => {
+      if(!activeQids.has(k) && k.startsWith(orphanPrefix)) targetQids.add(k);
+    });
+    if(!targetQids.size) return;
     const patch = {};
-    qids.forEach(id => {
+    targetQids.forEach(id => {
       delete State.answers[id];
       patch[id] = firebase.firestore.FieldValue.delete();
     });
@@ -264,24 +274,31 @@ function stopListeners(){
   State.unsubs = [];
 }
 
-async function startCloudSync(user){
+async function startCloudSync(uid){
   stopListeners();
   try{
-    const ansDoc = await db.collection('user_answers').doc(user.uid).get();
+    const ansDoc = await db.collection('user_answers').doc(uid).get();
+    if(!Auth.current() || Auth.current().uid !== uid) return;
     State.answers = ansDoc.exists ? (ansDoc.data() || {}) : {};
-  }catch(e){ State.answers = {}; }
+  }catch(e){
+    if(!Auth.current() || Auth.current().uid !== uid) return;
+    State.answers = {};
+  }
 
   const onErr = e => console.error('Firestore sync:', e);
   State.unsubs.push(
     db.collection('lectures').onSnapshot(snap => {
+      if(!Auth.current() || Auth.current().uid !== uid) return;
       State.lectures = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       render();
     }, onErr),
     db.collection('questions').onSnapshot(snap => {
+      if(!Auth.current() || Auth.current().uid !== uid) return;
       State.questions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       render();
     }, onErr),
     db.collection('exam_schedules').onSnapshot(snap => {
+      if(!Auth.current() || Auth.current().uid !== uid) return;
       State.exams = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       render();
     }, onErr)
@@ -291,6 +308,7 @@ async function startCloudSync(user){
 /* ============ 3) العرض والحسابات ============ */
 const $=s=>document.querySelector(s);
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const subjName=id=>(SUBJECTS.find(x=>x.id===id)||{name:id}).name;
 const SIDE={theory:'النظري',practical:'العملي'}, KIND={monthly:'شهري',final:'فاينل'};
 const svg=d=>`<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const IC={
@@ -301,6 +319,15 @@ const IC={
   eye:svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>'),
   eyeOff:svg('<path d="M17.94 17.94A10.9 10.9 0 0 1 12 19c-6.4 0-10-7-10-7a21.8 21.8 0 0 1 5.06-5.94M9.9 4.24A9.1 9.1 0 0 1 12 4c6.4 0 10 7 10 7a21.8 21.8 0 0 1-2.16 3.19M1 1l22 22"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/>')
 };
+
+let toastTimer = null;
+function showToast(msg, ms = 2500){
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
 
 let route={page:'home',sid:null,tab:'theory'};
 const daysLeft=d=>Math.ceil((new Date(d+'T00:00:00')-new Date().setHours(0,0,0,0))/864e5);
@@ -336,46 +363,42 @@ function render(){
     v.innerHTML=accountView();
   } else {
     const s=SUBJECTS.find(x=>x.id===route.sid);
+    if(!s){
+      route={page:'home',sid:null,tab:'theory'};
+      $('#title').textContent='المواد الدراسية';
+      v.innerHTML='<div class="grid" id="subjectsGrid">'+DataService.getSubjects().map(homeCard).join('')+'</div>';
+      return;
+    }
     $('#title').textContent=s.name;
     v.innerHTML=subjectView(s);
   }
 }
 
-let showSavedPass = false;
 function accountView(){
   const u = Auth.current();
   const username = u ? fromEmail(u.email) : '';
-  let savedPass = '';
-  try {
-    const c = JSON.parse(localStorage.getItem('bio_cred') || '{}');
-    if(c.username === username) savedPass = c.pass || '';
-  } catch(e) {}
-
-  const passDisplay = savedPass
-    ? (showSavedPass ? esc(savedPass) : '••••••••')
-    : '<span class="small">محفوظة في جهازك الأساسي</span>';
 
   return `<div class="card">
     <h3 style="margin-bottom:12px">بيانات حسابك</h3>
-    <div style="padding:10px 12px;border-radius:10px;background:var(--card2);margin-bottom:10px">
+    <div style="padding:10px 12px;border-radius:10px;background:var(--card2);margin-bottom:12px">
       <div class="small">المعرف (Username)</div>
       <div class="row" style="justify-content:space-between;margin-top:4px">
         <b dir="ltr">${esc(username)}</b>
-        <button class="sm" onclick="copyText('${esc(username)}', this)">نسخ</button>
+        <button type="button" class="sm" data-action="copy-user">نسخ</button>
       </div>
     </div>
-    <div style="padding:10px 12px;border-radius:10px;background:var(--card2)">
-      <div class="small">كلمة المرور</div>
-      <div class="row" style="justify-content:space-between;margin-top:4px">
-        <b dir="ltr">${passDisplay}</b>
-        ${savedPass ? `<div class="row">
-          <button class="sm" onclick="showSavedPass=!showSavedPass;render()">${showSavedPass?'إخفاء':'إظهار'}</button>
-          <button class="sm" onclick="copyText('${esc(savedPass)}', this)">نسخ</button>
-        </div>` : ''}
-      </div>
+
+    <div style="padding:12px;border-radius:10px;background:var(--card2);margin-bottom:12px">
+      <b style="font-size:.95rem">تغيير كلمة المرور</b>
+      <label for="newPassIn" class="small" style="display:block;margin:8px 0 4px">كلمة المرور الجديدة (6 أحرف على الأقل)</label>
+      <input id="newPassIn" type="password" dir="ltr" placeholder="أدخل كلمة المرور الجديدة" autocomplete="new-password">
+      <div class="err" id="passChangeErr" style="min-height:0;font-size:.82rem"></div>
+      <div class="ok-msg hide" id="passChangeOk"></div>
+      <button type="button" class="pri sm" id="changePassBtn" data-action="change-pass" style="margin-top:8px">تحديث كلمة المرور</button>
     </div>
-    <p class="small" style="margin-top:12px">يرجى حفظ معرّفك وكلمة المرور بلقطة شاشة لتتمكن من الدخول في أي وقت.</p>
-    <button class="danger" style="width:100%;margin-top:14px" onclick="askLogout()">تسجيل الخروج</button>
+
+    <p class="small">يرجى حفظ معرّفك وكلمة المرور في مكان آمن لتتمكن من الدخول في أي وقت.</p>
+    <button type="button" class="danger" style="width:100%;margin-top:14px" data-action="logout">تسجيل الخروج</button>
   </div>`;
 }
 
@@ -395,31 +418,27 @@ $('#logoutConfirm').onclick = () => {
   Auth.signOut();
 };
 
-/* ============ إدارة التنقل وزر الرجوع في النظام (بدون تغيير الرابط) ============ */
-let historyReady = false, gestureArmed = false;
+/* ============ إدارة التنقل وزر الرجوع في النظام (إشعار سفلي بدون نافذة) ============ */
+let historyReady = false, lastBackTime = 0;
 
-function armHistoryWithGesture(){
-  if(gestureArmed) return;
-  gestureArmed = true;
-  if(route.page === 'home' && !$('#exitModal').classList.contains('open')){
-    history.replaceState({ p: 'guard' }, '');
-    history.pushState({ p: 'home' }, '');
-  }
+function ensureHistoryGuard(){
+  if(historyReady) return;
+  historyReady = true;
+  history.replaceState({ p: 'guard' }, '');
+  history.pushState({ p: 'home' }, '');
 }
-document.addEventListener('pointerdown', armHistoryWithGesture, { once: true, capture: true });
+document.addEventListener('pointerdown', ensureHistoryGuard, { once: true, capture: true });
 
 function initHistory(){
   if(historyReady){
     history.replaceState({ p: 'home' }, '');
     return;
   }
-  historyReady = true;
-  history.replaceState({ p: 'guard' }, '');
-  history.pushState({ p: 'home' }, '');
+  ensureHistoryGuard();
 }
 
 function openSubject(id){
-  $('#exitModal').classList.remove('open');
+  ensureHistoryGuard();
   if(history.state && history.state.p === 'guard'){
     history.pushState({ p: 'home' }, '');
   }
@@ -431,37 +450,20 @@ function openSubject(id){
 
 function openAccount(){
   if(route.page === 'account') return;
-  $('#exitModal').classList.remove('open');
+  ensureHistoryGuard();
   if(history.state && history.state.p === 'guard'){
     history.pushState({ p: 'home' }, '');
   }
-  showSavedPass = false;
   route = { page: 'account', sid: null, tab: 'theory' };
   history.pushState({ p: 'account' }, '');
   render();
   scrollTo(0, 0);
 }
 
-$('#exitCancel').onclick = () => {
-  $('#exitModal').classList.remove('open');
-  if(history.state && history.state.p === 'guard'){
-    history.pushState({ p: 'home' }, '');
-  }
-};
-
-document.addEventListener('visibilitychange', () => {
-  if(document.visibilityState === 'visible' && $('#exitModal').classList.contains('open')){
-    $('#exitModal').classList.remove('open');
-    if(history.state && history.state.p === 'guard'){
-      history.pushState({ p: 'home' }, '');
-    }
-  }
-});
-
 window.addEventListener('popstate', (e) => {
   if($('#app').classList.contains('hide')) return;
 
-  const extraModals = ['#resetModal', '#logoutModal'].filter(s => $(s).classList.contains('open'));
+  const extraModals = ['#resetModal', '#logoutModal', '#examsModal'].filter(s => $(s).classList.contains('open'));
   if(extraModals.length){
     extraModals.forEach(s => $(s).classList.remove('open'));
     history.pushState({ p: route.page, sid: route.sid }, '');
@@ -469,12 +471,7 @@ window.addEventListener('popstate', (e) => {
   }
 
   const st = e.state || {};
-  $('#exitModal').classList.remove('open');
-
-  if(st.p === 'quiz'){
-    return;
-  }
-
+  if(st.p === 'quiz') return;
   $('#quiz').classList.remove('open');
 
   if(st.p === 'subject' && st.sid){
@@ -495,25 +492,36 @@ window.addEventListener('popstate', (e) => {
     return;
   }
 
+  // وصلنا لحالة guard في الصفحة الرئيسية
   route = { page: 'home', sid: null, tab: 'theory' };
   render();
-  $('#exitModal').classList.add('open');
+
+  const now = Date.now();
+  if(now - lastBackTime < 2500){
+    history.back();
+  } else {
+    lastBackTime = now;
+    showToast('للخروج من التطبيق اضغط زر الرجوع مرتين', 2500);
+    history.pushState({ p: 'home' }, '');
+  }
 });
 
 function homeCard(s){
-  const ex=DataService.getExamSchedules()
+  const upcoming=DataService.getExamSchedules()
     .filter(e=>e.subjectId===s.id)
     .map(e=>({...e,d:daysLeft(e.date)}))
     .filter(e=>e.d>=0)
-    .sort((a,b)=>a.d-b.d)[0];
+    .sort((a,b)=>a.d-b.d);
+  const ex=upcoming[0];
+  const moreCount=upcoming.length>1 ? ` <span class="badge">+${upcoming.length-1}</span>` : '';
   const tp=sidePct(s.id,'theory'), pp=sidePct(s.id,'practical');
-  return `<div class="card subject-card" id="subject-${s.id}" onclick="openSubject('${s.id}')">
+  return `<div class="card subject-card" id="subject-${s.id}" data-sid="${s.id}">
     <div class="icon">${s.icon}</div><h3 style="margin-bottom:8px">${s.name}</h3>
     <div class="small">تقدّم النظري: ${tp}%</div>
     <div class="bar"><i style="width:${tp}%"></i></div>
     <div class="small" style="margin-top:6px">تقدّم العملي: ${pp}%</div>
     <div class="bar"><i style="width:${pp}%"></i></div>
-    ${ex?`<div style="margin-top:10px"><span class="badge">امتحان ${KIND[ex.kind]} ${SIDE[ex.side]}</span> <b>${ex.d===0?'اليوم':'بعد '+ex.d+' يوم'}</b></div>`:''}</div>`;
+    ${ex?`<div style="margin-top:10px"><span class="badge">امتحان ${KIND[ex.kind]} ${SIDE[ex.side]}</span> <b>${ex.d===0?'اليوم':'بعد '+ex.d+' يوم'}</b>${moreCount}</div>`:''}</div>`;
 }
 
 function subjectView(s){
@@ -521,19 +529,30 @@ function subjectView(s){
   const lectures=DataService.getLectures(s.id,side);
   const hasAnyAns=lectures.some(l=>{ const st=lecStat(l); return st.c>0 || st.w>0; });
   const shareInfo=lectures.length?`موزّعة بالتساوي على ${lectures.length} محاضرة`:'لا توجد محاضرات مضافة بعد';
+
+  const upcoming=DataService.getExamSchedules()
+    .filter(e=>e.subjectId===s.id)
+    .map(e=>({...e,d:daysLeft(e.date)}))
+    .filter(e=>e.d>=0)
+    .sort((a,b)=>a.d-b.d);
+  const examsBanner=upcoming.length?`<div class="card" style="margin-bottom:12px;padding:12px">
+    <div class="small" style="margin-bottom:6px">مواعيد امتحانات هذه المادة:</div>
+    <div class="row">${upcoming.map(ex=>`<span class="badge">${KIND[ex.kind]} ${SIDE[ex.side]}: ${ex.d===0?'اليوم':'بعد '+ex.d+' يوم'} (${ex.date})</span>`).join('')}</div>
+  </div>`:'';
+
   const listHtml=lectures.length?lectures.map(l=>{
     const id=lid(s.id,side,l.num), x=lecStat(l), pr=pc(x.c,x.n), pw=pc(x.w,x.n);
     return `<div class="card lecture-item" id="lec-${id}"><b>${esc(l.title)}</b>
       <div class="lec-body"><div class="small">${x.n?`${x.c} من ${x.n} سؤال (${pr}%)`:'لا توجد أسئلة بعد'}</div><div class="bar"><i style="width:${pr}%"></i></div>
       <div class="small">${x.w} أخطاء (${pw}%)</div><div class="bar red"><i style="width:${pw}%"></i></div></div>
-      <button class="pri" style="margin-top:6px;width:100%" onclick="startQuiz('${s.id}','${side}',${l.num})">اختبر نفسك</button></div>`;
+      <button type="button" class="pri" style="margin-top:6px;width:100%" data-action="start-quiz" data-sid="${s.id}" data-side="${side}" data-num="${l.num}">اختبر نفسك</button></div>`;
   }).join(''):`<div class="card small">لم تُضف محاضرات لهذا القسم بعد.</div>`;
 
-  return `<div class="tabs"><button id="tab-theory" class="${side=='theory'?'on':''}" onclick="setTab('theory')">الجانب النظري</button><button id="tab-practical" class="${side=='practical'?'on':''}" onclick="setTab('practical')">الجانب العملي</button></div>
+  return `${examsBanner}<div class="tabs"><button type="button" id="tab-theory" class="${side=='theory'?'on':''}" data-action="tab" data-tab="theory">الجانب النظري</button><button type="button" id="tab-practical" class="${side=='practical'?'on':''}" data-action="tab" data-tab="practical">الجانب العملي</button></div>
   <div class="card" id="progress-${side}">
     <div class="row" style="justify-content:space-between">
       <b>تقدّم ${SIDE[side]}: ${p}%</b>
-      ${hasAnyAns?`<button class="sm" onclick="askReset('${s.id}','${side}')">تصفير التقدّم</button>`:`<span class="small">${shareInfo}</span>`}
+      ${hasAnyAns?`<button type="button" class="sm" data-action="reset-sec" data-sid="${s.id}" data-side="${side}">تصفير التقدّم</button>`:`<span class="small">${shareInfo}</span>`}
     </div>
     <div class="bar"><i style="width:${p}%"></i></div>
     ${hasAnyAns?`<div class="small">${shareInfo}</div>`:''}
@@ -542,6 +561,66 @@ function subjectView(s){
 }
 
 function setTab(t){route.tab=t;render()}
+
+/* ============ جدول الامتحانات الكامل ============ */
+$('#examsBtn').onclick=()=>{
+  const list=DataService.getExamSchedules()
+    .map(e=>({...e,d:daysLeft(e.date)}))
+    .filter(e=>e.d>=0)
+    .sort((a,b)=>a.d-b.d);
+  $('#examsModalBody').innerHTML=list.length?list.map(e=>`<div style="padding:10px;border-radius:12px;background:var(--card2);margin-bottom:8px">
+    <div class="row" style="justify-content:space-between">
+      <b>${esc(subjName(e.subjectId))}</b>
+      <span class="badge">${e.d===0?'اليوم':'بعد '+e.d+' يوم'}</span>
+    </div>
+    <div class="small" style="margin-top:4px">امتحان ${KIND[e.kind]} (${SIDE[e.side]}) — <span dir="ltr">${esc(e.date)}</span></div>
+  </div>`).join(''):'<p class="small">لا توجد مواعيد امتحانات قادمة حالياً.</p>';
+  $('#examsModal').classList.add('open');
+  history.pushState({ p: 'exams' }, '');
+};
+$('#examsClose').onclick=()=>{
+  $('#examsModal').classList.remove('open');
+  if(history.state && history.state.p === 'exams') history.back();
+};
+
+/* ============ تفويض الأحداث الآمن في الواجهة الرئيسية ============ */
+$('#view').addEventListener('click', async e => {
+  const card = e.target.closest('.subject-card[data-sid]');
+  if(card){ openSubject(card.dataset.sid); return; }
+
+  const btn = e.target.closest('[data-action]');
+  if(!btn) return;
+  const act = btn.dataset.action;
+
+  if(act === 'copy-user'){
+    const u = Auth.current();
+    if(u) copyText(fromEmail(u.email), btn);
+  } else if(act === 'change-pass'){
+    const np = ($('#newPassIn').value || '');
+    const errEl = $('#passChangeErr'), okEl = $('#passChangeOk');
+    errEl.textContent = ''; okEl.classList.add('hide');
+    if(np.length < 6){ errEl.textContent = 'كلمة المرور يجب أن تكون 6 أحرف على الأقل'; return; }
+    const u = Auth.current();
+    if(!u) return;
+    btn.disabled = true;
+    try{
+      await u.updatePassword(np);
+      $('#newPassIn').value = '';
+      okEl.textContent = 'تم تحديث كلمة المرور بنجاح.';
+      okEl.classList.remove('hide');
+    }catch(err){
+      errEl.textContent = arabicAuthError(err);
+    }finally{ btn.disabled = false; }
+  } else if(act === 'logout'){
+    askLogout();
+  } else if(act === 'tab'){
+    setTab(btn.dataset.tab);
+  } else if(act === 'reset-sec'){
+    askReset(btn.dataset.sid, btn.dataset.side);
+  } else if(act === 'start-quiz'){
+    startQuiz(btn.dataset.sid, btn.dataset.side, Number(btn.dataset.num));
+  }
+});
 
 /* ============ تصفير التقدّم للقسم ============ */
 let pendingReset=null;
@@ -567,7 +646,7 @@ function startQuiz(sid,side,num){
   $('#quiz').classList.add('open');
   history.pushState({ p: 'quiz', sid }, '');
   if(!l || !l.questions.length){
-    $('#quizBox').innerHTML=`<h3>${esc(l?l.title:'محاضرة '+num)}</h3><p style="margin:10px 0">لم تُضف أسئلة لهذه المحاضرة بعد.</p><button class="pri" onclick="closeQuiz()">إغلاق</button>`;
+    $('#quizBox').innerHTML=`<h3>${esc(l?l.title:'محاضرة '+num)}</h3><p style="margin:10px 0">لم تُضف أسئلة لهذه المحاضرة بعد.</p><button type="button" class="pri" data-action="close-quiz">إغلاق</button>`;
     return;
   }
   Q={list:[...l.questions],i:0,wrong:[],total:l.questions.length,round:1};
@@ -578,15 +657,15 @@ function closeQuiz(){
   render();
   if(history.state && history.state.p === 'quiz') history.back();
 }
-function head(){return `<div class="row" style="justify-content:space-between"><span class="badge">${Q.round>1?'مراجعة الأخطاء':'سؤال'} ${Q.i+1}/${Q.list.length}</span><button onclick="closeQuiz()" aria-label="إغلاق">×</button></div>`}
+function head(){return `<div class="row" style="justify-content:space-between"><span class="badge">${Q.round>1?'مراجعة الأخطاء':'سؤال'} ${Q.i+1}/${Q.list.length}</span><button type="button" data-action="close-quiz" aria-label="إغلاق">×</button></div>`}
 
 function showQ(){
   if(Q.i>=Q.list.length) return endRound();
   const q=Q.list[Q.i];
   let b=head()+`<h3 class="question-text" style="margin:12px 0">${esc(q.q)}</h3>`;
-  if(q.type==='mcq') b+=q.options.map((o,n)=>`<button class="opt" onclick="answer(${n})">${esc(o)}</button>`).join('');
-  if(q.type==='tf') b+=`<button class="opt" onclick="answer(true)">صح</button><button class="opt" onclick="answer(false)">خطأ</button>`;
-  if(q.type==='essay') b+=`<button class="pri" id="showAns" onclick="showEssay()" style="width:100%">إظهار الجواب النموذجي</button>`;
+  if(q.type==='mcq') b+=q.options.map((o,n)=>`<button type="button" class="opt" data-action="ans-mcq" data-idx="${n}">${esc(o)}</button>`).join('');
+  if(q.type==='tf') b+=`<button type="button" class="opt" data-action="ans-tf" data-val="true">صح</button><button type="button" class="opt" data-action="ans-tf" data-val="false">خطأ</button>`;
+  if(q.type==='essay') b+=`<button type="button" class="pri" id="showAns" data-action="show-essay" style="width:100%">إظهار الجواب النموذجي</button>`;
   $('#quizBox').innerHTML=b+'<div id="fb"></div>';
 }
 
@@ -604,25 +683,38 @@ function answer(a){
     else if(v===a) el.classList.add('wrong');
   });
   record(ok);
-  $('#fb').innerHTML=`<div class="exp"><b>${ok?IC.check+'إجابة صحيحة':IC.x+'إجابة خاطئة'}</b><br>${esc(q.exp||'')}</div><button class="pri" style="width:100%;margin-top:12px" onclick="Q.i++;showQ()">التالي</button>`;
+  $('#fb').innerHTML=`<div class="exp"><b>${ok?IC.check+'إجابة صحيحة':IC.x+'إجابة خاطئة'}</b><br>${esc(q.exp||'')}</div><button type="button" class="pri" style="width:100%;margin-top:12px" data-action="next-q">التالي</button>`;
 }
 function showEssay(){
   const q=Q.list[Q.i]; $('#showAns').remove();
   $('#fb').innerHTML=`<div class="exp"><b>الجواب النموذجي:</b><br>${esc(q.answer)}${q.exp?'<br><span class="small">'+esc(q.exp)+'</span>':''}</div>
-  <div class="row" style="margin-top:12px"><button class="pri" style="flex:1" onclick="selfEval(true)">أجبت صح</button><button style="flex:1" onclick="selfEval(false)">أحتاج مراجعة</button></div>`;
+  <div class="row" style="margin-top:12px"><button type="button" class="pri" style="flex:1" data-action="self-eval" data-ok="true">أجبت صح</button><button type="button" style="flex:1" data-action="self-eval" data-ok="false">أحتاج مراجعة</button></div>`;
 }
 function selfEval(ok){record(ok);Q.i++;showQ()}
 function endRound(){
   if(Q.wrong.length){
     $('#quizBox').innerHTML=`<h3>أخطأت في ${Q.wrong.length} سؤال</h3><p style="margin:10px 0">لنعد طرح الأسئلة التي أخطأت بها لتثبيت المعلومة.</p>
     <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
-      <button class="pri" style="width:100%" onclick="Q.list=Q.wrong;Q.wrong=[];Q.i=0;Q.round++;showQ()">إعادة الأسئلة الخاطئة</button>
-      <button style="width:100%" onclick="closeQuiz()">إعادتها لاحقاً بعد مراجعة المادة</button>
+      <button type="button" class="pri" style="width:100%" data-action="retry-wrong">إعادة الأسئلة الخاطئة</button>
+      <button type="button" style="width:100%" data-action="close-quiz">إعادتها لاحقاً بعد مراجعة المادة</button>
     </div>`;
     return;
   }
-  $('#quizBox').innerHTML=`<h3>أحسنت</h3><p style="margin:10px 0">أنهيت الاختبار (${Q.total} أسئلة) وأتقنت جميع الأسئلة${Q.round>1?' بعد المراجعة':''}.</p><button class="pri" style="width:100%" onclick="closeQuiz()">إغلاق</button>`;
+  $('#quizBox').innerHTML=`<h3>أحسنت</h3><p style="margin:10px 0">أنهيت الاختبار (${Q.total} أسئلة) وأتقنت جميع الأسئلة${Q.round>1?' بعد المراجعة':''}.</p><button type="button" class="pri" style="width:100%" data-action="close-quiz">إغلاق</button>`;
 }
+
+$('#quizBox').addEventListener('click', e => {
+  const btn = e.target.closest('[data-action]');
+  if(!btn) return;
+  const act = btn.dataset.action;
+  if(act === 'close-quiz') closeQuiz();
+  else if(act === 'ans-mcq') answer(Number(btn.dataset.idx));
+  else if(act === 'ans-tf') answer(btn.dataset.val === 'true');
+  else if(act === 'show-essay') showEssay();
+  else if(act === 'next-q'){ Q.i++; showQ(); }
+  else if(act === 'self-eval') selfEval(btn.dataset.ok === 'true');
+  else if(act === 'retry-wrong'){ Q.list = Q.wrong; Q.wrong = []; Q.i = 0; Q.round++; showQ(); }
+});
 
 /* ============ 5) الدخول والإنشاء والثيم ============ */
 function setPassVisible(vis){
@@ -633,7 +725,7 @@ function setPassVisible(vis){
   btn.title = vis ? 'إخفاء كلمة السر' : 'إظهار كلمة السر';
 }
 $('#togglePass').onclick = () => setPassVisible($('#inPass').type === 'password');
-setPassVisible(true);
+setPassVisible(false);
 
 let mode='login';
 function setMode(m){
@@ -641,7 +733,7 @@ function setMode(m){
   $('#authNote').classList.toggle('hide',m=='login');
   $('#inPass').setAttribute('autocomplete', m=='login' ? 'current-password' : 'new-password');
   $('#authBtn').textContent=m=='login'?'دخول':'إنشاء الحساب'; $('#authErr').textContent='';
-  setPassVisible(true);
+  setPassVisible(false);
 }
 $('#tabLogin').onclick=()=>setMode('login'); $('#tabSignup').onclick=()=>setMode('signup');
 
@@ -676,23 +768,33 @@ auth.onAuthStateChanged(async user => {
       await Auth.signOut();
       return;
     }
+    try{
+      const uDoc = await db.collection('users').doc(user.uid).get();
+      if(!uDoc.exists){
+        await Auth.signOut();
+        $('#authErr').textContent = 'تم حذف هذا الحساب أو نقل بياناته من قبل الإدارة، يرجى الدخول بحسابك الجديد.';
+        return;
+      }
+    }catch(e){}
+
     route = {page:'home',sid:null,tab:'theory'};
-    showSavedPass = false;
     $('#auth').classList.add('hide');
     $('#app').classList.remove('hide');
     render();
     initHistory();
-    await startCloudSync(user);
+    await startCloudSync(user.uid);
     render();
   } else {
     stopListeners();
+    State.lectures = [];
+    State.questions = [];
+    State.exams = [];
     State.answers = {};
     route = {page:'home',sid:null,tab:'theory'};
-    showSavedPass = false;
     $('#view').innerHTML = '';
     $('#inUser').value = '';
     $('#inPass').value = '';
-    setPassVisible(true);
+    setPassVisible(false);
     $('#app').classList.add('hide');
     $('#auth').classList.remove('hide');
   }
