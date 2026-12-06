@@ -15,8 +15,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <style>
-
-  #loader::before {
+#loader::before {
   content: "";
   display: block;
   width: 34px;
@@ -28,7 +27,7 @@
   animation: spin 0.8s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
-  
+
 :root{--bg:#0a1628;--card:#122340;--card2:#1a3052;--tx:#e8f1fa;--mu:#8fa6c2;--ac:#22c3d6;--ok:#2ecc8f;--bad:#ef5b6b;--bd:#244067}
 [data-theme=light]{--bg:#eef5fb;--card:#fff;--card2:#e3eef8;--tx:#0e2238;--mu:#587290;--ac:#0b8fa3;--ok:#13a56b;--bad:#d63b4c;--bd:#c9dbec}
 *{box-sizing:border-box;margin:0}
@@ -86,10 +85,10 @@ textarea{min-height:80px;resize:vertical}
   </header>
   <main>
     <div class="tabs">
-      <button id="tab-lectures" class="on" onclick="showTab('lectures')">إدارة المحاضرات</button>
-      <button id="tab-questions" onclick="showTab('questions')">إدارة الأسئلة</button>
-      <button id="tab-exams" onclick="showTab('exams')">مواعيد الامتحانات</button>
-      <button id="tab-students" onclick="showTab('students')">إدارة الطلاب</button>
+      <button type="button" id="tab-lectures" class="on" data-tab="lectures">إدارة المحاضرات</button>
+      <button type="button" id="tab-questions" data-tab="questions">إدارة الأسئلة</button>
+      <button type="button" id="tab-exams" data-tab="exams">مواعيد الامتحانات</button>
+      <button type="button" id="tab-students" data-tab="students">إدارة الطلاب</button>
     </div>
 
     <!-- ===== 1) إدارة المحاضرات ===== -->
@@ -178,7 +177,7 @@ textarea{min-height:80px;resize:vertical}
         <input id="sSearch" placeholder="اكتب اسم الطالب أو المعرّف..." autocomplete="off">
         <div class="row" style="margin-top:10px;justify-content:space-between">
           <span class="badge" id="sCount">عدد الطلاب: 0</span>
-          <button type="button" onclick="renderStudents()">تحديث القائمة</button>
+          <button type="button" id="refreshStudentsBtn">تحديث القائمة</button>
         </div>
         <div id="sMsg" class="ok-msg hide"></div>
       </div>
@@ -222,6 +221,21 @@ const db = adminApp.firestore();
 const ADMIN_EMAIL = 'admin@colege100.app';
 const toAdminEmail = u => u.includes('@') ? u.toLowerCase() : (u.toLowerCase() + '@colege100.app');
 
+/* ===== تخزين مؤقت في الذاكرة لتقليل استهلاك Firestore ===== */
+const Cache = { lectures: [], questions: [], exams: [] };
+
+async function commitBatchedOps(ops){
+  for(let i = 0; i < ops.length; i += 450){
+    const batch = db.batch();
+    ops.slice(i, i + 450).forEach(op => {
+      if(op.type === 'delete') batch.delete(op.ref);
+      else if(op.type === 'update') batch.update(op.ref, op.data);
+      else if(op.type === 'set') batch.set(op.ref, op.data, op.opts || {});
+    });
+    await batch.commit();
+  }
+}
+
 const AdminAPI = {
   async signIn(u, p){
     const email = toAdminEmail(u);
@@ -235,60 +249,94 @@ const AdminAPI = {
   },
   signOut(){ return auth.signOut(); },
 
-  async listLectures(){
-    const snap = await db.collection('lectures').get();
-    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  async refreshAll(){
+    const [lSnap, qSnap, eSnap] = await Promise.all([
+      db.collection('lectures').get(),
+      db.collection('questions').get(),
+      db.collection('exam_schedules').get()
+    ]);
+    Cache.lectures = lSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    Cache.questions = qSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    Cache.exams = eSnap.docs.map(d => ({ id: d.id, ...d.data() }));
   },
-  async saveLecture(l){
-    await db.collection('lectures').doc(l.id).set({
-      subjectId: l.subjectId, side: l.side, num: Number(l.num), title: l.title
-    });
-    return l;
-  },
-  async deleteLecture(id){
-    const lecDoc = await db.collection('lectures').doc(id).get();
-    const lec = lecDoc.exists ? lecDoc.data() : null;
-    const batch = db.batch();
-    batch.delete(db.collection('lectures').doc(id));
-    if(lec){
-      const qsSnap = await db.collection('questions').where('subjectId', '==', lec.subjectId).get();
-      qsSnap.docs.forEach(d => {
-        const q = d.data();
-        if(q.side === lec.side && ((q.lectureId && q.lectureId === id) || (!q.lectureId && Number(q.lectureNum) === Number(lec.num)))){
-          batch.delete(d.ref);
+
+  async saveLecture(l, oldLec){
+    const ops = [{
+      type: 'set',
+      ref: db.collection('lectures').doc(l.id),
+      data: { subjectId: l.subjectId, side: l.side, num: Number(l.num), title: l.title }
+    }];
+
+    if(oldLec){
+      Cache.questions.forEach(q => {
+        const belongs = (q.lectureId && q.lectureId === l.id) ||
+          (!q.lectureId && q.subjectId === oldLec.subjectId && q.side === oldLec.side && Number(q.lectureNum) === Number(oldLec.num));
+        if(belongs){
+          ops.push({
+            type: 'update',
+            ref: db.collection('questions').doc(q.id),
+            data: { subjectId: l.subjectId, side: l.side, lectureId: l.id, lectureNum: Number(l.num) }
+          });
+          q.subjectId = l.subjectId;
+          q.side = l.side;
+          q.lectureId = l.id;
+          q.lectureNum = Number(l.num);
         }
       });
     }
-    await batch.commit();
+    await commitBatchedOps(ops);
+    const idx = Cache.lectures.findIndex(x => x.id === l.id);
+    if(idx >= 0) Cache.lectures[idx] = { ...l, num: Number(l.num) };
+    else Cache.lectures.push({ ...l, num: Number(l.num) });
+    return l;
   },
 
-  async listQuestions(){
-    const snap = await db.collection('questions').get();
-    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  async deleteLecture(id){
+    const lec = Cache.lectures.find(x => x.id === id);
+    const ops = [{ type: 'delete', ref: db.collection('lectures').doc(id) }];
+    if(lec){
+      const toRemove = new Set();
+      Cache.questions.forEach(q => {
+        const belongs = (q.lectureId && q.lectureId === id) ||
+          (!q.lectureId && q.subjectId === lec.subjectId && q.side === lec.side && Number(q.lectureNum) === Number(lec.num));
+        if(belongs){
+          ops.push({ type: 'delete', ref: db.collection('questions').doc(q.id) });
+          toRemove.add(q.id);
+        }
+      });
+      Cache.questions = Cache.questions.filter(q => !toRemove.has(q.id));
+    }
+    await commitBatchedOps(ops);
+    Cache.lectures = Cache.lectures.filter(x => x.id !== id);
   },
+
   async saveQuestion(q){
-    await db.collection('questions').doc(q.id).set({
+    const payload = {
       subjectId: q.subjectId, side: q.side, lectureId: q.lectureId, lectureNum: Number(q.lectureNum),
       type: q.type, q: q.q, options: q.type === 'mcq' ? q.options : null, answer: q.answer, exp: q.exp || ''
-    });
+    };
+    await db.collection('questions').doc(q.id).set(payload);
+    const idx = Cache.questions.findIndex(x => x.id === q.id);
+    if(idx >= 0) Cache.questions[idx] = { id: q.id, ...payload };
+    else Cache.questions.push({ id: q.id, ...payload });
     return q;
   },
   async deleteQuestion(id){
     await db.collection('questions').doc(id).delete();
+    Cache.questions = Cache.questions.filter(x => x.id !== id);
   },
 
-  async listExams(){
-    const snap = await db.collection('exam_schedules').get();
-    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
-  },
   async saveExam(e){
-    await db.collection('exam_schedules').doc(e.id).set({
-      subjectId: e.subjectId, side: e.side, kind: e.kind, date: e.date
-    });
+    const payload = { subjectId: e.subjectId, side: e.side, kind: e.kind, date: e.date };
+    await db.collection('exam_schedules').doc(e.id).set(payload);
+    const idx = Cache.exams.findIndex(x => x.id === e.id);
+    if(idx >= 0) Cache.exams[idx] = { id: e.id, ...payload };
+    else Cache.exams.push({ id: e.id, ...payload });
     return e;
   },
   async deleteExam(id){
     await db.collection('exam_schedules').doc(id).delete();
+    Cache.exams = Cache.exams.filter(x => x.id !== id);
   },
 
   async listStudents(){
@@ -316,19 +364,31 @@ const AdminAPI = {
     await db.collection('user_answers').doc(uid).delete();
   },
   async transferStudentProgress(fromUid, toUid){
-    const oldDoc = await db.collection('user_answers').doc(fromUid).get();
-    if(oldDoc.exists){
-      const data = oldDoc.data() || {};
-      if(Object.keys(data).length){
-        await db.collection('user_answers').doc(toUid).set(data, { merge: true });
-      }
+    const [oldDoc, newDoc] = await Promise.all([
+      db.collection('user_answers').doc(fromUid).get(),
+      db.collection('user_answers').doc(toUid).get()
+    ]);
+    const oldData = oldDoc.exists ? (oldDoc.data() || {}) : {};
+    const newData = newDoc.exists ? (newDoc.data() || {}) : {};
+    const merged = { ...newData };
+    Object.keys(oldData).forEach(qid => {
+      if(!(qid in merged)) merged[qid] = oldData[qid];
+      else merged[qid] = merged[qid] === true || oldData[qid] === true;
+    });
+
+    const batch = db.batch();
+    if(Object.keys(merged).length){
+      batch.set(db.collection('user_answers').doc(toUid), merged);
     }
-    await db.collection('user_answers').doc(fromUid).delete();
-    await db.collection('users').doc(fromUid).delete();
+    batch.delete(db.collection('user_answers').doc(fromUid));
+    batch.delete(db.collection('users').doc(fromUid));
+    await batch.commit();
   },
   async deleteStudentRecord(uid){
-    await db.collection('user_answers').doc(uid).delete();
-    await db.collection('users').doc(uid).delete();
+    const batch = db.batch();
+    batch.delete(db.collection('user_answers').doc(uid));
+    batch.delete(db.collection('users').doc(uid));
+    await batch.commit();
   }
 };
 
@@ -359,25 +419,30 @@ $('#inPass').onkeydown=e=>{ if(e.key==='Enter') $('#loginBtn').click(); };
 $('#logoutBtn').onclick=()=>AdminAPI.signOut();
 function setTheme(t){ document.documentElement.dataset.theme=t; $('#themeBtn').innerHTML=t=='dark'?IC.moon:IC.sun; try{localStorage.setItem('bio_theme',t)}catch(e){} }
 $('#themeBtn').onclick=()=>setTheme(document.documentElement.dataset.theme=='dark'?'light':'dark');
+
 function showTab(t){
   ['lectures','questions','exams','students'].forEach(x=>{ $('#pane-'+x).classList.toggle('hide',x!==t); $('#tab-'+x).classList.toggle('on',x===t); });
   if(t==='questions'){ syncQLectures(); syncFLectures(); renderQuestions(); }
   if(t==='students'){ renderStudents(); }
 }
+$('.tabs').addEventListener('click', e => {
+  const btn = e.target.closest('[data-tab]');
+  if(btn) showTab(btn.dataset.tab);
+});
 
 /* ===== 1) إدارة المحاضرات ===== */
-async function suggestNextLecNum(){
+function suggestNextLecNum(){
   if(editL) return;
   const s=$('#lSubject').value, sd=$('#lSide').value;
-  const list=(await AdminAPI.listLectures()).filter(x=>x.subjectId===s&&x.side===sd);
+  const list=Cache.lectures.filter(x=>x.subjectId===s&&x.side===sd);
   const next=list.reduce((m,x)=>Math.max(m,Number(x.num)||0),0)+1;
   $('#lNum').value=next;
   $('#lTitle').placeholder='مثال: محاضرة '+next;
 }
-async function resetLForm(){
+function resetLForm(){
   editL=null; $('#lTitle').value=''; $('#lErr').textContent='';
   $('#lFormTitle').textContent='إضافة محاضرة جديدة'; $('#lSave').innerHTML=IC.plus+'إضافة المحاضرة'; $('#lCancel').classList.add('hide');
-  await suggestNextLecNum();
+  suggestNextLecNum();
 }
 $('#lSubject').onchange=suggestNextLecNum;
 $('#lSide').onchange=suggestNextLecNum;
@@ -387,42 +452,29 @@ $('#lSave').onclick=async()=>{
   const subjectId=$('#lSubject').value, side=$('#lSide').value, num=parseInt($('#lNum').value,10);
   const err=m=>{$('#lErr').textContent=m};
   if(!num || num<1) return err('أدخل رقم محاضرة صحيح (1 أو أكثر)');
+  const dup=Cache.lectures.find(x=>x.subjectId===subjectId && x.side===side && Number(x.num)===num && x.id!==editL);
+  if(dup) return err('يوجد محاضرة بنفس الرقم في هذا القسم مسبقاً');
+
   const btn=$('#lSave'); btn.disabled=true;
   try{
-    const all=await AdminAPI.listLectures();
-    const dup=all.find(x=>x.subjectId===subjectId && x.side===side && Number(x.num)===num && x.id!==editL);
-    if(dup) return err('يوجد محاضرة بنفس الرقم في هذا القسم مسبقاً');
     const rawTitle=$('#lTitle').value.trim();
     const title=rawTitle || ('محاضرة '+num);
     const id=editL || `${subjectId}-${side[0]}-${Date.now().toString(36)}`;
+    const oldLec=editL ? {...Cache.lectures.find(x=>x.id===editL)} : null;
 
-    if(editL){
-      const qs=await AdminAPI.listQuestions();
-      const batch=db.batch();
-      let changed=false;
-      qs.forEach(q=>{
-        if(q.lectureId===id && Number(q.lectureNum)!==num){
-          batch.update(db.collection('questions').doc(q.id), { lectureNum: num });
-          changed=true;
-        }
-      });
-      if(changed) await batch.commit();
-    }
-
-    await AdminAPI.saveLecture({id, subjectId, side, num, title});
-    await resetLForm();
-    await renderLectures();
-    await syncQLectures();
-    await syncFLectures();
+    await AdminAPI.saveLecture({id, subjectId, side, num, title}, oldLec);
+    resetLForm();
+    renderLectures();
+    syncQLectures();
+    syncFLectures();
+    renderQuestions();
   }catch(e){ err('فشل الحفظ: '+e.message); }
   finally{ btn.disabled=false; }
 };
 
-async function renderLectures(){
+function renderLectures(){
   const [s,sd]=[$('#flSubject').value,$('#flSide').value];
-  const all=await AdminAPI.listLectures();
-  const qs=await AdminAPI.listQuestions();
-  const list=all.filter(x=>(!s||x.subjectId===s)&&(!sd||x.side===sd))
+  const list=Cache.lectures.filter(x=>(!s||x.subjectId===s)&&(!sd||x.side===sd))
     .sort((a,b)=>a.subjectId.localeCompare(b.subjectId)||a.side.localeCompare(b.side)||Number(a.num)-Number(b.num));
 
   $('#lCount').textContent='عدد المحاضرات: '+list.length;
@@ -436,23 +488,23 @@ async function renderLectures(){
   }
 
   $('#lList').innerHTML=list.length?list.map(l=>{
-    const qCnt=qs.filter(q=>(q.lectureId&&q.lectureId===l.id)||(!q.lectureId&&q.subjectId===l.subjectId&&q.side===l.side&&Number(q.lectureNum)===Number(l.num))).length;
-    return `<div class="card" id="lec-admin-${l.id}">
+    const qCnt=Cache.questions.filter(q=>(q.lectureId&&q.lectureId===l.id)||(!q.lectureId&&q.subjectId===l.subjectId&&q.side===l.side&&Number(q.lectureNum)===Number(l.num))).length;
+    return `<div class="card" id="lec-admin-${esc(l.id)}">
       <div class="row" style="justify-content:space-between">
         <b>${esc(l.title)}</b>
         <span class="badge">الأسئلة: ${qCnt}</span>
       </div>
       <div class="small" style="margin-top:4px">${subj(l.subjectId)} - ${SIDE[l.side]} (رقم ${l.num})</div>
       <div class="row" style="margin-top:10px">
-        <button onclick="editLecture('${l.id}')">${IC.edit}تعديل</button>
-        <button class="danger" onclick="askAction('l','${l.id}',${qCnt})">${IC.trash}حذف</button>
+        <button type="button" data-action="edit-l" data-id="${esc(l.id)}">${IC.edit}تعديل</button>
+        <button type="button" class="danger" data-action="del-l" data-id="${esc(l.id)}" data-qcnt="${qCnt}">${IC.trash}حذف</button>
       </div>
     </div>`;
   }).join(''):'<div class="card small">لا توجد محاضرات مضافة بعد. أضف أول محاضرة من النموذج أعلاه.</div>';
 }
 
-async function editLecture(id){
-  const l=(await AdminAPI.listLectures()).find(x=>x.id===id);
+function editLecture(id){
+  const l=Cache.lectures.find(x=>x.id===id);
   if(!l) return;
   editL=id;
   $('#lSubject').value=l.subjectId; $('#lSide').value=l.side; $('#lNum').value=l.num; $('#lTitle').value=l.title;
@@ -461,10 +513,17 @@ async function editLecture(id){
   scrollTo({top:0,behavior:'smooth'});
 }
 
+$('#lList').addEventListener('click', e => {
+  const btn = e.target.closest('[data-action]');
+  if(!btn) return;
+  if(btn.dataset.action === 'edit-l') editLecture(btn.dataset.id);
+  else if(btn.dataset.action === 'del-l') askAction('l', btn.dataset.id, Number(btn.dataset.qcnt));
+});
+
 /* ===== 2) إدارة الأسئلة ===== */
-async function syncQLectures(selectedNumOrId){
+function syncQLectures(selectedNumOrId){
   const s=$('#qSubject').value, sd=$('#qSide').value;
-  const list=(await AdminAPI.listLectures())
+  const list=Cache.lectures
     .filter(x=>x.subjectId===s && x.side===sd)
     .sort((a,b)=>Number(a.num)-Number(b.num));
   const sel=$('#qLecture');
@@ -472,7 +531,7 @@ async function syncQLectures(selectedNumOrId){
     sel.innerHTML='<option value="">لا توجد محاضرات — أضف محاضرة أولاً</option>';
     return;
   }
-  sel.innerHTML=list.map(l=>`<option value="${l.id}" data-num="${l.num}">${esc(l.title)}</option>`).join('');
+  sel.innerHTML=list.map(l=>`<option value="${esc(l.id)}" data-num="${l.num}">${esc(l.title)}</option>`).join('');
   if(selectedNumOrId){
     const byId=list.find(x=>x.id===selectedNumOrId);
     const byNum=list.find(x=>Number(x.num)===Number(selectedNumOrId));
@@ -481,20 +540,22 @@ async function syncQLectures(selectedNumOrId){
   }
 }
 
-async function syncFLectures(){
+function syncFLectures(){
   const s=$('#fSubject').value, sd=$('#fSide').value;
-  const list=(await AdminAPI.listLectures())
+  const list=Cache.lectures
     .filter(x=>(!s||x.subjectId===s)&&(!sd||x.side===sd))
-    .sort((a,b)=>Number(a.num)-Number(b.num));
-  const nums=[...new Set(list.map(l=>Number(l.num)))].sort((a,b)=>a-b);
-  $('#fLecture').innerHTML='<option value="">الكل</option>'+nums.map(n=>`<option value="${n}">محاضرة ${n}</option>`).join('');
+    .sort((a,b)=>a.subjectId.localeCompare(b.subjectId)||a.side.localeCompare(b.side)||Number(a.num)-Number(b.num));
+  $('#fLecture').innerHTML='<option value="">الكل</option>'+list.map(l=>{
+    const label=(s && sd) ? l.title : `${subj(l.subjectId)} (${SIDE[l.side]}) - ${l.title}`;
+    return `<option value="${esc(l.id)}">${esc(label)}</option>`;
+  }).join('');
 }
 
 function syncType(){ const t=$('#qType').value; ['mcq','tf','essay'].forEach(x=>$('#f-'+x).classList.toggle('hide',x!==t));
   $('#expLabel').textContent=t=='essay'?'ملاحظة / تفسير (اختياري)':'سطر التفسير (اختياري)'; }
-async function resetQForm(){ editQ=null; $('#qText').value='';$('#essayAns').value='';$('#qExp').value='';$('#qErr').textContent='';
+function resetQForm(){ editQ=null; $('#qText').value='';$('#essayAns').value='';$('#qExp').value='';$('#qErr').textContent='';
   $$('.mcq-opt').forEach(i=>i.value=''); $$('#qForm input[type=radio]').forEach(r=>r.checked=false);
-  $('#qFormTitle').textContent='إضافة سؤال جديد'; $('#qSave').innerHTML=IC.plus+'حفظ السؤال'; $('#qCancel').classList.add('hide'); syncType(); await syncQLectures(); }
+  $('#qFormTitle').textContent='إضافة سؤال جديد'; $('#qSave').innerHTML=IC.plus+'حفظ السؤال'; $('#qCancel').classList.add('hide'); syncType(); syncQLectures(); }
 $('#qType').onchange=syncType; $('#qCancel').onclick=resetQForm;
 $('#qSubject').onchange=()=>syncQLectures(); $('#qSide').onchange=()=>syncQLectures();
 
@@ -502,71 +563,108 @@ $('#qSave').onclick=async()=>{
   const type=$('#qType').value, q=$('#qText').value.trim(), lecId=$('#qLecture').value, err=m=>{$('#qErr').textContent=m};
   if(!lecId) return err('أضف محاضرة أولاً من تبويب «إدارة المحاضرات»');
   if(!q) return err('اكتب نص السؤال');
+  const lec=Cache.lectures.find(x=>x.id===lecId);
+  const lecNum=lec?Number(lec.num):1;
+  const item={id:editQ||`${$('#qSubject').value}-${$('#qSide').value[0]}${lecNum}-${Date.now().toString(36)}`,
+    subjectId:$('#qSubject').value, side:$('#qSide').value, lectureId:lecId, lectureNum:lecNum, type, q, exp:$('#qExp').value.trim()};
+  if(type==='mcq'){ item.options=$$('.mcq-opt').map(i=>i.value.trim()); const r=document.querySelector('[name=mcqAns]:checked');
+    if(item.options.some(o=>!o)) return err('اكتب الخيارات الأربعة'); if(!r) return err('حدد الإجابة الصحيحة'); item.answer=+r.value; }
+  if(type==='tf'){ const r=document.querySelector('[name=tfAns]:checked'); if(!r) return err('حدد صح أو خطأ'); item.answer=r.value==='true'; }
+  if(type==='essay'){ item.answer=$('#essayAns').value.trim(); if(!item.answer) return err('اكتب الجواب النموذجي'); }
+
   const btn=$('#qSave'); btn.disabled=true;
   try{
-    const lec=(await AdminAPI.listLectures()).find(x=>x.id===lecId);
-    const lecNum=lec?Number(lec.num):1;
-    const item={id:editQ||`${$('#qSubject').value}-${$('#qSide').value[0]}${lecNum}-${Date.now().toString(36)}`,
-      subjectId:$('#qSubject').value, side:$('#qSide').value, lectureId:lecId, lectureNum:lecNum, type, q, exp:$('#qExp').value.trim()};
-    if(type==='mcq'){ item.options=$$('.mcq-opt').map(i=>i.value.trim()); const r=document.querySelector('[name=mcqAns]:checked');
-      if(item.options.some(o=>!o)) return err('اكتب الخيارات الأربعة'); if(!r) return err('حدد الإجابة الصحيحة'); item.answer=+r.value; }
-    if(type==='tf'){ const r=document.querySelector('[name=tfAns]:checked'); if(!r) return err('حدد صح أو خطأ'); item.answer=r.value==='true'; }
-    if(type==='essay'){ item.answer=$('#essayAns').value.trim(); if(!item.answer) return err('اكتب الجواب النموذجي'); }
     await AdminAPI.saveQuestion(item);
-    await resetQForm();
-    await renderQuestions();
-    await renderLectures();
+    resetQForm();
+    renderQuestions();
+    renderLectures();
   }catch(e){ err('فشل حفظ السؤال: '+e.message); }
   finally{ btn.disabled=false; }
 };
 
-async function renderQuestions(){
-  const [s,sd,l]=[$('#fSubject').value,$('#fSide').value,$('#fLecture').value];
-  const lecs=await AdminAPI.listLectures();
-  const list=(await AdminAPI.listQuestions()).filter(x=>(!s||x.subjectId===s)&&(!sd||x.side===sd)&&(!l||x.lectureNum==l))
-    .sort((a,b)=>a.subjectId.localeCompare(b.subjectId)||a.lectureNum-b.lectureNum);
+function renderQuestions(){
+  const [s,sd,lecFilterId]=[$('#fSubject').value,$('#fSide').value,$('#fLecture').value];
+  const targetLec=lecFilterId ? Cache.lectures.find(m=>m.id===lecFilterId) : null;
+  const list=Cache.questions.filter(x=>{
+    if(s && x.subjectId!==s) return false;
+    if(sd && x.side!==sd) return false;
+    if(targetLec){
+      const matchById = x.lectureId && x.lectureId===targetLec.id;
+      const matchLegacy = !x.lectureId && x.subjectId===targetLec.subjectId && x.side===targetLec.side && Number(x.lectureNum)===Number(targetLec.num);
+      if(!matchById && !matchLegacy) return false;
+    }
+    return true;
+  }).sort((a,b)=>a.subjectId.localeCompare(b.subjectId)||Number(a.lectureNum)-Number(b.lectureNum));
+
   $('#qCount').textContent='عدد الأسئلة: '+list.length;
   $('#qList').innerHTML=list.length?list.map(x=>{
     const ans=x.type==='mcq'?esc(x.options[x.answer]):x.type==='tf'?(x.answer?'صح':'خطأ'):esc(x.answer);
-    const lecObj=lecs.find(m=>(x.lectureId&&m.id===x.lectureId)||(!x.lectureId&&m.subjectId===x.subjectId&&m.side===x.side&&Number(m.num)===Number(x.lectureNum)));
+    const lecObj=Cache.lectures.find(m=>(x.lectureId&&m.id===x.lectureId)||(!x.lectureId&&m.subjectId===x.subjectId&&m.side===x.side&&Number(m.num)===Number(x.lectureNum)));
     const lecName=lecObj?esc(lecObj.title):('محاضرة '+x.lectureNum);
-    return `<div class="card question-card" id="q-${x.id}"><div class="row"><span class="badge">${TYPE[x.type]}</span><span class="small">${subj(x.subjectId)} - ${SIDE[x.side]} - ${lecName}</span></div>
+    return `<div class="card question-card" id="q-${esc(x.id)}"><div class="row"><span class="badge">${TYPE[x.type]}</span><span class="small">${subj(x.subjectId)} - ${SIDE[x.side]} - ${lecName}</span></div>
     <p style="margin-top:8px">${esc(x.q)}</p><div class="ans">الجواب: ${ans}</div>
-    <div class="row" style="margin-top:10px"><button onclick="editQuestion('${x.id}')">${IC.edit}تعديل</button><button class="danger" onclick="askAction('q','${x.id}')">${IC.trash}حذف</button></div></div>`}).join('')
-    :'<div class="card small">لا توجد أسئلة مطابقة.</div>'; }
+    <div class="row" style="margin-top:10px"><button type="button" data-action="edit-q" data-id="${esc(x.id)}">${IC.edit}تعديل</button><button type="button" class="danger" data-action="del-q" data-id="${esc(x.id)}">${IC.trash}حذف</button></div></div>`}).join('')
+    :'<div class="card small">لا توجد أسئلة مطابقة.</div>';
+}
 
-async function editQuestion(id){
-  const x=(await AdminAPI.listQuestions()).find(q=>q.id===id); await resetQForm(); editQ=id;
+function editQuestion(id){
+  const x=Cache.questions.find(q=>q.id===id);
+  if(!x) return;
+  resetQForm(); editQ=id;
   $('#qSubject').value=x.subjectId;$('#qSide').value=x.side;
-  await syncQLectures(x.lectureId||x.lectureNum);
+  syncQLectures(x.lectureId||x.lectureNum);
   $('#qType').value=x.type;$('#qText').value=x.q;$('#qExp').value=x.exp||'';
   if(x.type==='mcq'){ $$('.mcq-opt').forEach((i,n)=>i.value=x.options[n]); document.querySelector(`[name=mcqAns][value="${x.answer}"]`).checked=true; }
   if(x.type==='tf') document.querySelector(`[name=tfAns][value="${x.answer}"]`).checked=true;
   if(x.type==='essay') $('#essayAns').value=x.answer;
-  syncType(); $('#qFormTitle').textContent='تعديل السؤال'; $('#qSave').innerHTML=IC.save+'حفظ التعديل'; $('#qCancel').classList.remove('hide'); scrollTo({top:0,behavior:'smooth'}); }
+  syncType(); $('#qFormTitle').textContent='تعديل السؤال'; $('#qSave').innerHTML=IC.save+'حفظ التعديل'; $('#qCancel').classList.remove('hide'); scrollTo({top:0,behavior:'smooth'});
+}
+
+$('#qList').addEventListener('click', e => {
+  const btn = e.target.closest('[data-action]');
+  if(!btn) return;
+  if(btn.dataset.action === 'edit-q') editQuestion(btn.dataset.id);
+  else if(btn.dataset.action === 'del-q') askAction('q', btn.dataset.id);
+});
 
 /* ===== 3) مواعيد الامتحانات ===== */
 function resetEForm(){ editE=null; $('#eDate').value=''; $('#eErr').textContent=''; $('#eFormTitle').textContent='نشر موعد امتحان';
   $('#eSave').innerHTML=IC.plus+'نشر الموعد'; $('#eCancel').classList.add('hide'); }
 $('#eCancel').onclick=resetEForm;
 $('#eSave').onclick=async()=>{
-  if(!$('#eDate').value) return $('#eErr').textContent='اختر تاريخ الامتحان';
+  const subjectId=$('#eSubject').value, side=$('#eSide').value, kind=$('#eKind').value, date=$('#eDate').value;
+  if(!date) return $('#eErr').textContent='اختر تاريخ الامتحان';
+  const dup=Cache.exams.find(x=>x.subjectId===subjectId && x.side===side && x.kind===kind && x.date===date && x.id!==editE);
+  if(dup) return $('#eErr').textContent='هذا الموعد منشور مسبقاً لنفس المادة والقسم';
+
   const btn=$('#eSave'); btn.disabled=true;
   try{
-    await AdminAPI.saveExam({id:editE||'ex-'+Date.now().toString(36),subjectId:$('#eSubject').value,side:$('#eSide').value,kind:$('#eKind').value,date:$('#eDate').value});
-    resetEForm(); await renderExams();
+    await AdminAPI.saveExam({id:editE||'ex-'+Date.now().toString(36),subjectId,side,kind,date});
+    resetEForm(); renderExams();
   }catch(e){ $('#eErr').textContent='فشل نشر الموعد: '+e.message; }
   finally{ btn.disabled=false; }
 };
-async function renderExams(){
-  const list=(await AdminAPI.listExams()).sort((a,b)=>a.date.localeCompare(b.date));
-  $('#eList').innerHTML=list.length?list.map(e=>`<div class="card exam-card" id="e-${e.id}"><b>${subj(e.subjectId)}</b>
-    <div class="row" style="margin-top:6px"><span class="badge">امتحان ${KIND[e.kind]} ${e.side=='theory'?'نظري':'عملي'}</span><span class="small" dir="ltr">${e.date}</span></div>
-    <div class="row" style="margin-top:10px"><button onclick="editExam('${e.id}')">${IC.edit}تعديل</button><button class="danger" onclick="askAction('e','${e.id}')">${IC.trash}حذف / إخفاء</button></div></div>`).join('')
-    :'<div class="card small">لا توجد مواعيد منشورة، ولن يظهر أي موعد في الصفحة الرئيسية.</div>'; }
-async function editExam(id){ const e=(await AdminAPI.listExams()).find(x=>x.id===id); resetEForm(); editE=id;
+function renderExams(){
+  const todayStr=new Date().toISOString().slice(0,10);
+  const list=[...Cache.exams].sort((a,b)=>a.date.localeCompare(b.date));
+  $('#eList').innerHTML=list.length?list.map(e=>{
+    const isPast=e.date<todayStr;
+    return `<div class="card exam-card" id="e-${esc(e.id)}"><b>${subj(e.subjectId)}</b>
+      <div class="row" style="margin-top:6px"><span class="badge">امتحان ${KIND[e.kind]} ${e.side=='theory'?'نظري':'عملي'}</span><span class="small" dir="ltr">${esc(e.date)}</span>${isPast?'<span class="badge" style="color:var(--bad)">منتهي</span>':''}</div>
+      <div class="row" style="margin-top:10px"><button type="button" data-action="edit-e" data-id="${esc(e.id)}">${IC.edit}تعديل</button><button type="button" class="danger" data-action="del-e" data-id="${esc(e.id)}">${IC.trash}حذف / إخفاء</button></div></div>`;
+  }).join('')
+    :'<div class="card small">لا توجد مواعيد منشورة، ولن يظهر أي موعد في الصفحة الرئيسية.</div>';
+}
+function editExam(id){ const e=Cache.exams.find(x=>x.id===id); if(!e) return; resetEForm(); editE=id;
   $('#eSubject').value=e.subjectId;$('#eSide').value=e.side;$('#eKind').value=e.kind;$('#eDate').value=e.date;
   $('#eFormTitle').textContent='تعديل الموعد'; $('#eSave').innerHTML=IC.save+'حفظ التعديل'; $('#eCancel').classList.remove('hide'); scrollTo({top:0,behavior:'smooth'}); }
+
+$('#eList').addEventListener('click', e => {
+  const btn = e.target.closest('[data-action]');
+  if(!btn) return;
+  if(btn.dataset.action === 'edit-e') editExam(btn.dataset.id);
+  else if(btn.dataset.action === 'del-e') askAction('e', btn.dataset.id);
+});
 
 /* ===== 4) إدارة الطلاب (تصفير التقدّم ونقل الإجابات) ===== */
 function showStudentMsg(text){
@@ -585,14 +683,25 @@ function drawStudentsList(){
       <div><b>${esc(st.name)}</b> <span class="small" dir="ltr">@${esc(st.username)}</span></div>
       <span class="badge">الأسئلة المحلولة: ${st.answeredCount}</span>
     </div>
-    <div class="small" style="margin-top:4px">تاريخ التسجيل: ${st.dateStr} | الرمز: <span dir="ltr">${st.uid.slice(0,10)}...</span></div>
+    <div class="small" style="margin-top:4px">تاريخ التسجيل: ${esc(st.dateStr)} | الرمز: <span dir="ltr">${esc(st.uid.slice(0,10))}...</span></div>
     <div class="row" style="margin-top:10px">
-      <button onclick="askAction('resetStudent','${st.uid}',0,'${esc(st.name)}')">${IC.reset}تصفير التقدّم</button>
-      <button onclick="openTransferModal('${st.uid}')">${IC.swap}نقل التقدّم لحساب جديد</button>
-      <button class="danger" onclick="askAction('delStudent','${st.uid}',0,'${esc(st.name)}')">${IC.trash}حذف السجل</button>
+      <button type="button" data-action="reset-st" data-uid="${esc(st.uid)}">${IC.reset}تصفير التقدّم</button>
+      <button type="button" data-action="transfer-st" data-uid="${esc(st.uid)}">${IC.swap}نقل التقدّم لحساب جديد</button>
+      <button type="button" class="danger" data-action="del-st" data-uid="${esc(st.uid)}">${IC.trash}حذف السجل</button>
     </div>
   </div>`).join(''):'<div class="card small">لا يوجد طلاب مطابقون للبحث.</div>';
 }
+
+$('#sList').addEventListener('click', e => {
+  const btn = e.target.closest('[data-action]');
+  if(!btn) return;
+  const uid = btn.dataset.uid;
+  const st = cachedStudents.find(x => x.uid === uid);
+  const label = st ? st.name : '';
+  if(btn.dataset.action === 'reset-st') askAction('resetStudent', uid, 0, label);
+  else if(btn.dataset.action === 'transfer-st') openTransferModal(uid);
+  else if(btn.dataset.action === 'del-st') askAction('delStudent', uid, 0, label);
+});
 
 async function renderStudents(){
   $('#sList').innerHTML='<div class="card small">جاري تحميل قائمة الطلاب...</div>';
@@ -604,19 +713,20 @@ async function renderStudents(){
   }
 }
 $('#sSearch').oninput=drawStudentsList;
+$('#refreshStudentsBtn').onclick=renderStudents;
 
 function openTransferModal(fromUid){
   const fromSt=cachedStudents.find(x=>x.uid===fromUid);
   const others=cachedStudents.filter(x=>x.uid!==fromUid);
   transferFromUid=fromUid;
   $('#transferErr').textContent='';
-  $('#transferInfo').textContent=`سيتم نسخ جميع إجابات (${fromSt?fromSt.name:''} - ${fromSt?fromSt.answeredCount:0} سؤال) إلى الحساب الجديد ثم حذف هذا السجل القديم.`;
+  $('#transferInfo').textContent=`سيتم دمج جميع إجابات (${fromSt?fromSt.name:''} - ${fromSt?fromSt.answeredCount:0} سؤال) مع الحساب الجديد ثم حذف هذا السجل القديم.`;
   const sel=$('#transferTarget');
   if(!others.length){
     sel.innerHTML='<option value="">لا يوجد حساب آخر مسجل لنقل البيانات إليه</option>';
     $('#transferOk').disabled=true;
   } else {
-    sel.innerHTML=others.map(o=>`<option value="${o.uid}">${esc(o.name)} (@${esc(o.username)})</option>`).join('');
+    sel.innerHTML=others.map(o=>`<option value="${esc(o.uid)}">${esc(o.name)} (@${esc(o.username)})</option>`).join('');
     $('#transferOk').disabled=false;
   }
   $('#transferModal').classList.add('open');
@@ -652,11 +762,26 @@ function askAction(kind,id,qCnt=0,label=''){
 $('#modalNo').onclick=()=>$('#modal').classList.remove('open');
 $('#modalOk').onclick=async()=>{
   const {kind,id}=pendingAction; $('#modal').classList.remove('open');
-  if(kind==='l'){ await AdminAPI.deleteLecture(id); await resetLForm(); await renderLectures(); await syncQLectures(); await syncFLectures(); await renderQuestions(); }
-  else if(kind==='q'){ await AdminAPI.deleteQuestion(id); await renderQuestions(); await renderLectures(); }
-  else if(kind==='e'){ await AdminAPI.deleteExam(id); await renderExams(); }
-  else if(kind==='resetStudent'){ await AdminAPI.resetStudentProgress(id); await renderStudents(); showStudentMsg('تم تصفير تقدّم الطالب بنجاح.'); }
-  else if(kind==='delStudent'){ await AdminAPI.deleteStudentRecord(id); await renderStudents(); showStudentMsg('تم حذف سجل الطالب من قاعدة البيانات.'); }
+  if(kind==='l'){
+    await AdminAPI.deleteLecture(id);
+    resetLForm(); renderLectures(); syncQLectures(); syncFLectures(); renderQuestions();
+  } else if(kind==='q'){
+    await AdminAPI.deleteQuestion(id);
+    if(editQ===id) resetQForm();
+    renderQuestions(); renderLectures();
+  } else if(kind==='e'){
+    await AdminAPI.deleteExam(id);
+    if(editE===id) resetEForm();
+    renderExams();
+  } else if(kind==='resetStudent'){
+    await AdminAPI.resetStudentProgress(id);
+    await renderStudents();
+    showStudentMsg('تم تصفير تقدّم الطالب بنجاح.');
+  } else if(kind==='delStudent'){
+    await AdminAPI.deleteStudentRecord(id);
+    await renderStudents();
+    showStudentMsg('تم حذف سجل الطالب من قاعدة البيانات.');
+  }
 };
 
 /* ===== التشغيل ===== */
@@ -664,8 +789,8 @@ $('#logoutBtn').innerHTML=IC.out+'خروج';
 $('#lSubject').innerHTML=opts(SUBJECTS); $('#qSubject').innerHTML=opts(SUBJECTS); $('#eSubject').innerHTML=opts(SUBJECTS);
 $('#flSubject').innerHTML=opts(SUBJECTS,true); $('#fSubject').innerHTML=opts(SUBJECTS,true);
 ['flSubject','flSide'].forEach(i=>$('#'+i).onchange=renderLectures);
-$('#fSubject').onchange=async()=>{ await syncFLectures(); renderQuestions(); };
-$('#fSide').onchange=async()=>{ await syncFLectures(); renderQuestions(); };
+$('#fSubject').onchange=()=>{ syncFLectures(); renderQuestions(); };
+$('#fSide').onchange=()=>{ syncFLectures(); renderQuestions(); };
 $('#fLecture').onchange=renderQuestions;
 setTheme((()=>{try{return localStorage.getItem('bio_theme')}catch(e){}})()||'dark');
 
@@ -674,9 +799,10 @@ auth.onAuthStateChanged(async user => {
   if(user && user.email === ADMIN_EMAIL){
     $('#auth').classList.add('hide');
     $('#app').classList.remove('hide');
-    await resetLForm(); await renderLectures();
-    await syncFLectures(); await resetQForm(); await renderQuestions();
-    resetEForm(); await renderExams();
+    await AdminAPI.refreshAll();
+    resetLForm(); renderLectures();
+    syncFLectures(); resetQForm(); renderQuestions();
+    resetEForm(); renderExams();
   } else {
     if(user) await auth.signOut();
     $('#app').classList.add('hide');
