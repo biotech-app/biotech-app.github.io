@@ -169,8 +169,26 @@ main { max-width: 900px; margin: auto; padding: 18px 16px 32px; }
   background: var(--tint, var(--card2));
   border: 1px solid var(--tint-bd, var(--bd));
 }
-.subject-card h3 { font-size: 1.04rem; font-weight: 600; margin-bottom: 4px; }
+.subject-card h3 { font-size: 1.04rem; font-weight: 600; margin-bottom: 8px; }
 .subject-meta { font-size: .82rem; color: var(--mu); }
+.subject-meta-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.meta-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: var(--card2);
+  border: 1px solid var(--bd);
+  color: var(--mu);
+  font-size: .78rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
 
 .tabs {
   display: flex;
@@ -203,6 +221,17 @@ main { max-width: 900px; margin: auto; padding: 18px 16px 32px; }
   flex-wrap: wrap;
   gap: 8px;
   padding: 2px 4px 12px;
+}
+.section-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.section-title {
+  font-size: .98rem;
+  font-weight: 600;
+  color: var(--tx);
 }
 
 .lecture { display: flex; flex-direction: column; gap: 12px; }
@@ -473,8 +502,14 @@ let syncErr = '';
 
 const DataService = {
   getSubjects(){ return SUBJECTS; },
-  getLecturesCount(subjectId){
-    return State.lectures.filter(l => l.subjectId === subjectId).length;
+  getLectureCounts(subjectId){
+    let theory = 0, practical = 0;
+    State.lectures.forEach(l => {
+      if(l.subjectId !== subjectId) return;
+      if(l.side === 'theory') theory++;
+      else if(l.side === 'practical') practical++;
+    });
+    return { theory, practical };
   },
   getLectures(subjectId, side){
     const qs = State.questions.filter(q => q.subjectId === subjectId && q.side === side);
@@ -546,7 +581,7 @@ function startCloudSync(){
 /* ============ 4) العرض والحسابات ============ */
 const $ = s => document.querySelector(s);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const SIDE = { theory: 'النظري', practical: 'العملي' };
+const SIDE = { theory: 'المحاضرات النظرية', practical: 'المحاضرات العملية' };
 const svg = d => `<svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const IC = {
   check: svg('<path d="M5 12l5 5 9-10"/>'),
@@ -705,31 +740,62 @@ window.addEventListener('popstate', (e) => {
 });
 
 function homeCard(s){
-  const totalLecs = DataService.getLecturesCount(s.id);
+  const { theory, practical } = DataService.getLectureCounts(s.id);
+  const pills = [];
+  if(theory > 0) pills.push(`<span class="meta-pill">نظري: ${esc(formatLecturesCount(theory))}</span>`);
+  if(practical > 0) pills.push(`<span class="meta-pill">عملي: ${esc(formatLecturesCount(practical))}</span>`);
+  const metaHtml = pills.length
+    ? `<div class="subject-meta-wrap">${pills.join('')}</div>`
+    : `<div class="subject-meta">قريباً</div>`;
+
   return `<div class="card subject-card" id="subject-${esc(s.id)}" data-sid="${esc(s.id)}">
     <div class="icon-box" style="--tint:${s.bg};--tint-bd:${s.bd}">${s.icon}</div>
     <h3>${esc(s.name)}</h3>
-    <div class="subject-meta">${esc(formatLecturesCount(totalLecs))}</div>
+    ${metaHtml}
   </div>`;
 }
 
 function subjectView(s){
-  const side = route.tab;
-  const lectures = DataService.getLectures(s.id, side);
+  const theoryLectures = DataService.getLectures(s.id, 'theory');
+  const practicalLectures = DataService.getLectures(s.id, 'practical');
+  const hasTheory = theoryLectures.length > 0;
+  const hasPractical = practicalLectures.length > 0;
+
+  if(!hasTheory && !hasPractical){
+    return `<div class="card small" style="text-align:center;padding:32px 16px">لم تُضف محاضرات لهذه المادة بعد.</div>`;
+  }
+
+  let side = route.tab;
+  if(side === 'theory' && !hasTheory) side = 'practical';
+  if(side === 'practical' && !hasPractical) side = 'theory';
+  route.tab = side;
+
+  const bothSides = hasTheory && hasPractical;
+  const lectures = side === 'theory' ? theoryLectures : practicalLectures;
   const hasAnyAns = lectures.some(l => { const st = lecStat(l); return st.c > 0 || st.w > 0; });
 
   const ans = DataService.getAnswers();
   const wrongCount = lectures.reduce((sum, l) => sum + l.questions.filter(q => ans[q.id] === false).length, 0);
 
-  const metaBar = lectures.length ? `<div class="meta-bar" id="controls-${esc(side)}">
-    <span class="small">${esc(formatLecturesCount(lectures.length))}</span>
+  const tabsHtml = bothSides ? `<div class="tabs">
+    <button type="button" id="tab-theory" class="${side === 'theory' ? 'on' : ''}" data-action="tab" data-tab="theory">${SIDE.theory}</button>
+    <button type="button" id="tab-practical" class="${side === 'practical' ? 'on' : ''}" data-action="tab" data-tab="practical">${SIDE.practical}</button>
+  </div>` : '';
+
+  const countText = esc(formatLecturesCount(lectures.length));
+  const headingHtml = bothSides
+    ? `<span class="small">${countText}</span>`
+    : `<div class="section-head"><span class="section-title">${SIDE[side]}</span><span class="small">· ${countText}</span></div>`;
+
+  const metaBar = `<div class="meta-bar" id="controls-${esc(side)}">
+    ${headingHtml}
     <div class="row">
       ${wrongCount > 0 ? `<button type="button" class="sm danger" data-action="quiz-wrong" data-sid="${esc(s.id)}" data-side="${esc(side)}">اختبار أخطائي السابقة (${wrongCount})</button>` : ''}
       ${hasAnyAns ? `<button type="button" class="sm" data-action="reset-sec" data-sid="${esc(s.id)}" data-side="${esc(side)}">تصفير الإجابات</button>` : ''}
     </div>
-  </div>` : '';
+  </div>`;
 
-  const listHtml = lectures.length ? lectures.map(l => {
+  const listHtml = lectures.map(l => {
     const id = lid(s.id, side, l.num), x = lecStat(l);
     if(!x.n){
       return `<div class="card lecture-item is-empty" id="lec-${esc(id)}">
@@ -750,14 +816,9 @@ function subjectView(s){
       </div>
       <button type="button" class="pri lec-btn" data-action="start-quiz" data-sid="${esc(s.id)}" data-side="${esc(side)}" data-num="${esc(l.num)}">اختبر نفسك</button>
     </div>`;
-  }).join('') : `<div class="card small" style="text-align:center;padding:28px 16px">لم تُضف محاضرات لهذا القسم بعد.</div>`;
+  }).join('');
 
-  return `<div class="tabs">
-    <button type="button" id="tab-theory" class="${side === 'theory' ? 'on' : ''}" data-action="tab" data-tab="theory">الجانب النظري</button>
-    <button type="button" id="tab-practical" class="${side === 'practical' ? 'on' : ''}" data-action="tab" data-tab="practical">الجانب العملي</button>
-  </div>
-  ${metaBar}
-  <div class="lecture" id="lectures-${esc(s.id)}-${esc(side)}">${listHtml}</div>`;
+  return `${tabsHtml}${metaBar}<div class="lecture" id="lectures-${esc(s.id)}-${esc(side)}">${listHtml}</div>`;
 }
 
 function setTab(t){ route.tab = t; render(); }
@@ -788,7 +849,7 @@ function askReset(sid, side){
   const s = SUBJECTS.find(x => x.id === sid);
   if(!s) return;
   pendingReset = { sid, side };
-  $('#resetText').textContent = `هل تريد مسح جميع إجاباتك في قسم (${SIDE[side]}) لمادة ${s.name}؟`;
+  $('#resetText').textContent = `هل تريد مسح جميع إجاباتك في ${SIDE[side]} لمادة ${s.name}؟`;
   $('#resetModal').classList.add('open');
 }
 $('#resetCancel').onclick = () => { pendingReset = null; $('#resetModal').classList.remove('open'); };
