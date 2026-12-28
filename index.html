@@ -53,6 +53,14 @@
   --shadow: 0 3px 12px rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.2);
   --shadow-soft: 0 2px 6px rgba(0, 0, 0, 0.16);
   --shadow-hov: 0 8px 24px rgba(0, 0, 0, 0.38);
+  --banner-theory-bg: linear-gradient(135deg, #133b55 0%, #0d5264 100%);
+  --banner-theory-bd: rgba(34, 195, 214, 0.44);
+  --banner-theory-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+  --banner-prac-bg: linear-gradient(135deg, #123e43 0%, #0e544d 100%);
+  --banner-prac-bd: rgba(46, 204, 143, 0.42);
+  --banner-prac-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+  --strip-bg: rgba(34, 195, 214, 0.08);
+  --strip-bd: rgba(34, 195, 214, 0.24);
 }
 [data-theme=light] {
   --bg: #eaf1f7;
@@ -76,6 +84,14 @@
   --shadow: 0 2px 8px rgba(14, 34, 56, 0.07), 0 1px 2px rgba(14, 34, 56, 0.05);
   --shadow-soft: 0 1px 4px rgba(14, 34, 56, 0.04);
   --shadow-hov: 0 8px 20px rgba(14, 34, 56, 0.11), 0 2px 4px rgba(14, 34, 56, 0.06);
+  --banner-theory-bg: linear-gradient(135deg, #0a7e91 0%, #0c6273 100%);
+  --banner-theory-bd: #095868;
+  --banner-theory-shadow: 0 6px 16px rgba(10, 126, 145, 0.22);
+  --banner-prac-bg: linear-gradient(135deg, #0f766e 0%, #0b5954 100%);
+  --banner-prac-bd: #0a504b;
+  --banner-prac-shadow: 0 6px 16px rgba(15, 118, 110, 0.22);
+  --strip-bg: rgba(10, 126, 145, 0.07);
+  --strip-bd: rgba(10, 126, 145, 0.22);
 }
 
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
@@ -213,7 +229,7 @@ main { max-width: 900px; margin: auto; padding: 18px 16px 32px; }
 .tabs {
   display: flex;
   gap: 4px;
-  margin: 4px 0 14px;
+  margin: 4px 0 12px;
   padding: 4px;
   background: var(--card2);
   border: 1.5px solid var(--bd);
@@ -234,27 +250,94 @@ main { max-width: 900px; margin: auto; padding: 18px 16px 32px; }
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
 }
 
+/* ============ شريط عنوان القسم المميّز عن خانات المحاضرات ============ */
 .meta-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px;
-  padding: 14px 18px;
-  margin-bottom: 12px;
-  border: 1.5px solid var(--bd);
-  border-radius: 14px;
 }
 .section-head {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 10px;
 }
-.section-title {
-  font-size: .98rem;
+
+/* الحالة 1: قسم واحد فقط (نظري أو عملي) -> شريط عنوان ملوّن مع أيقونة */
+.section-banner {
+  padding: 14px 18px;
+  margin-bottom: 18px;
+  border-radius: 16px;
+  color: #ffffff;
+  border: 1.5px solid var(--banner-theory-bd);
+  background: var(--banner-theory-bg);
+  box-shadow: var(--banner-theory-shadow);
+}
+.section-banner.is-practical {
+  background: var(--banner-prac-bg);
+  border-color: var(--banner-prac-bd);
+  box-shadow: var(--banner-prac-shadow);
+}
+.section-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  flex-shrink: 0;
+}
+.section-icon .ic { margin: 0; }
+.section-banner .section-title {
+  font-size: 1.04rem;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: -.01em;
+}
+.section-banner .meta-pill {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  font-weight: 600;
+}
+.section-banner button.sm:not(.danger) {
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.30);
+  color: #ffffff;
+  font-weight: 500;
+}
+.section-banner button.sm.danger {
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+}
+
+/* الحالة 2: وجود القسمين معاً -> شريط معلومات خفيف أسفل التبويبات */
+.section-strip {
+  padding: 10px 16px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: var(--strip-bg);
+  border: 1px dashed var(--strip-bd);
+}
+.section-strip .section-title {
+  font-size: .9rem;
   font-weight: 600;
   color: var(--tx);
+}
+.section-strip .meta-pill {
+  background: var(--card);
+  border-color: var(--strip-bd);
+  color: var(--ac);
+  font-weight: 600;
+}
+.section-strip button.sm:not(.danger) {
+  background: var(--card);
+  border: 1px solid var(--bd-strong);
 }
 
 .lecture { display: flex; flex-direction: column; gap: 12px; }
@@ -531,6 +614,12 @@ button:focus-visible, .subject-card:focus-visible {
     border-color: var(--ac);
     box-shadow: var(--shadow-hov);
   }
+  .section-banner button.sm:not(.danger):hover {
+    background: rgba(255, 255, 255, 0.26);
+  }
+  .section-strip button.sm:not(.danger):hover {
+    border-color: var(--ac);
+  }
   button.pri:not(:disabled):hover { opacity: .92; }
   button.essay-btn:not(:disabled):hover { border-color: var(--ac); }
   .choice-row-btn:not(:disabled):hover { border-color: var(--ac); }
@@ -744,7 +833,9 @@ const IC = {
   x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
   back: svg('<path d="M5 12h14M13 6l6 6-6 6"/>'),
   moon: svg('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
-  sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>')
+  sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>'),
+  book: svg('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>'),
+  flask: svg('<path d="M9 3h6M10 3v6.5L4.8 18.2A2 2 0 0 0 6.5 21h11a2 2 0 0 0 1.7-2.8L14 9.5V3"/><path d="M7.5 15h9"/>')
 };
 
 $('#backBtn').innerHTML = IC.back;
@@ -965,8 +1056,12 @@ function subjectView(s){
   const countPill = `<span class="meta-pill">${countText}</span>`;
   const hasActions = wrongCount > 0 || hasAnyAns;
   const titleLabel = bothSides ? 'عدد المحاضرات' : SIDE[side];
+  const sideIcon = side === 'practical' ? IC.flask : IC.book;
 
-  const headingHtml = `<div class="section-head"><span class="section-title">${titleLabel}</span>${hasActions ? countPill : ''}</div>`;
+  const headingHtml = bothSides
+    ? `<div class="section-head"><span class="section-title">${titleLabel}</span>${hasActions ? countPill : ''}</div>`
+    : `<div class="section-head"><span class="section-icon" aria-hidden="true">${sideIcon}</span><span class="section-title">${titleLabel}</span>${hasActions ? countPill : ''}</div>`;
+
   const metaRightHtml = hasActions
     ? `<div class="row">
         ${wrongCount > 0 ? `<button type="button" class="sm danger" data-action="quiz-wrong" data-sid="${esc(s.id)}" data-side="${esc(side)}">اختبار أخطائي السابقة (${wrongCount})</button>` : ''}
@@ -974,7 +1069,11 @@ function subjectView(s){
       </div>`
     : countPill;
 
-  const metaBar = `<div class="card meta-bar" id="controls-${esc(side)}">${headingHtml}${metaRightHtml}</div>`;
+  const barClass = bothSides
+    ? 'meta-bar section-strip'
+    : `meta-bar section-banner ${side === 'practical' ? 'is-practical' : 'is-theory'}`;
+
+  const metaBar = `<div class="${barClass}" id="controls-${esc(side)}">${headingHtml}${metaRightHtml}</div>`;
 
   const listHtml = lectures.map(l => {
     const id = lid(s.id, side, l.num), x = lecStat(l);
