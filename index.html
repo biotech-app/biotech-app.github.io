@@ -102,6 +102,31 @@ body {
   min-height: 100vh;
   line-height: 1.65;
 }
+
+/* تثبيت الخلفية بالكامل ومنع التمرير أثناء فتح الاختبار أو النوافذ */
+html.modal-open,
+body.modal-open {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+body.modal-open {
+  position: fixed;
+  top: var(--scroll-lock-y, 0px);
+  left: 0;
+  right: 0;
+  width: 100%;
+}
+body.modal-open header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 6;
+}
+body.modal-open main {
+  padding-top: calc(18px + var(--hdr-h, 64px));
+}
+
 button, input, select { font: inherit; color: inherit; }
 button {
   cursor: pointer;
@@ -525,6 +550,7 @@ button.danger .btn-count {
   justify-content: center;
   padding: 12px;
   z-index: 20;
+  overscroll-behavior: contain;
 }
 .modal-bg.open { display: flex; }
 .qbox {
@@ -534,7 +560,10 @@ button.danger .btn-count {
   width: 100%;
   max-width: 560px;
   max-height: 92vh;
-  overflow: auto;
+  max-height: 92dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   border: 1px solid var(--bd);
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
 }
@@ -663,12 +692,15 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 
-/* ============ 2) أدوات التخزين المحلي (localStorage) ============ */
+/* ============ 2) أدوات التخزين المحلي (localStorage / sessionStorage) ============ */
 const KEYS = {
   answers: 'bio_answers_v1',
   lectures: 'bio_cache_lectures_v1',
   questions: 'bio_cache_questions_v1',
-  theme: 'bio_theme'
+  theme: 'bio_theme',
+  route: 'bio_route_v1',
+  scroll: 'bio_scroll_v1',
+  quiz: 'bio_quiz_v1'
 };
 
 function lsGetRaw(key, fallback = null){
@@ -689,6 +721,21 @@ function lsSet(key, val){
     return true;
   }catch(e){ return false; }
 }
+function ssGet(key, fallback = null){
+  try{
+    const v = sessionStorage.getItem(key);
+    return v === null ? fallback : JSON.parse(v);
+  }catch(e){ return fallback; }
+}
+function ssSet(key, val){
+  try{
+    sessionStorage.setItem(key, JSON.stringify(val));
+    return true;
+  }catch(e){ return false; }
+}
+function ssRemove(key){
+  try{ sessionStorage.removeItem(key); }catch(e){}
+}
 function loadLocalAnswers(){
   const raw = lsGet(KEYS.answers, null);
   return (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
@@ -702,10 +749,10 @@ function loadLocalArray(key){
 const SUBJECTS = [
   {id:'virology',     name:'فايروسات',          icon:'🦠', bg:'rgba(16,185,129,0.14)', bd:'rgba(16,185,129,0.28)'},
   {id:'physiology',   name:'فسلجة حيوان',        icon:'🫀', bg:'rgba(239,68,68,0.13)',  bd:'rgba(239,68,68,0.26)'},
+  {id:'molecular',    name:'البايلوجي الجزيئي',  icon:'🧬', bg:'rgba(139,92,246,0.14)', bd:'rgba(139,92,246,0.28)'},
   {id:'bacteria',     name:'بكتيريا مرضية',      icon:'🧫', bg:'rgba(14,165,233,0.14)', bd:'rgba(14,165,233,0.28)'},
   {id:'parasitology', name:'طفيليات طبية',      icon:'🔬', bg:'rgba(245,158,11,0.14)', bd:'rgba(245,158,11,0.28)'},
-  {id:'fermentation', name:'تقنيات التخمر',      icon:'⚗️', bg:'rgba(20,184,166,0.14)', bd:'rgba(20,184,166,0.28)'},
-  {id:'molecular',    name:'البايلوجي الجزيئي',  icon:'🧬', bg:'rgba(139,92,246,0.14)', bd:'rgba(139,92,246,0.28)'}
+  {id:'fermentation', name:'تقنيات التخمر',      icon:'⚗️', bg:'rgba(20,184,166,0.14)', bd:'rgba(20,184,166,0.28)'}
 ];
 
 const TYPE_META = {
@@ -792,6 +839,7 @@ function startCloudSync(){
     loaded.lectures = true;
     loaded.questions = true;
     render();
+    tryRestoreDynamicState();
   };
 
   db.collection('lectures').onSnapshot(snap => {
@@ -800,6 +848,7 @@ function startCloudSync(){
     loaded.lectures = true;
     syncErr = '';
     render();
+    tryRestoreDynamicState();
   }, handleErr);
 
   db.collection('questions').onSnapshot(snap => {
@@ -808,6 +857,7 @@ function startCloudSync(){
     loaded.questions = true;
     syncErr = '';
     render();
+    tryRestoreDynamicState();
   }, handleErr);
 }
 
@@ -829,7 +879,7 @@ const IC = {
 $('#backBtn').innerHTML = IC.back;
 
 function formatLecturesCount(n){
-  if(n <= 0) return 'انتهى الامتحان';
+  if(n <= 0) return 'انتهى الإمتحان';
   if(n === 1) return 'محاضرة واحدة';
   if(n === 2) return 'محاضرتان';
   if(n >= 3 && n <= 10) return `${n} محاضرات`;
@@ -865,7 +915,127 @@ function showToast(msg, ms = 2500){
   toastTimer = setTimeout(() => el.classList.remove('show'), ms);
 }
 
-let route = { page: 'home', sid: null, tab: 'theory' };
+/* ============ قفل تمرير الخلفية أثناء فتح النوافذ ============ */
+let isScrollLocked = false;
+let lockedScrollY = 0;
+
+function syncScrollLock(explicitScrollY){
+  const hasOpen = Boolean(document.querySelector('.modal-bg.open'));
+  if(hasOpen && !isScrollLocked){
+    lockedScrollY = (typeof explicitScrollY === 'number' && isFinite(explicitScrollY) && explicitScrollY >= 0)
+      ? explicitScrollY
+      : (window.scrollY || document.documentElement.scrollTop || 0);
+    const hdr = document.querySelector('header');
+    const hdrH = hdr ? hdr.offsetHeight : 0;
+    document.documentElement.style.setProperty('--hdr-h', hdrH + 'px');
+    document.body.style.setProperty('--scroll-lock-y', lockedScrollY ? `-${lockedScrollY}px` : '0px');
+    document.documentElement.classList.add('modal-open');
+    document.body.classList.add('modal-open');
+    isScrollLocked = true;
+  } else if(!hasOpen && isScrollLocked){
+    const y = lockedScrollY;
+    document.documentElement.classList.remove('modal-open');
+    document.body.classList.remove('modal-open');
+    document.body.style.removeProperty('--scroll-lock-y');
+    document.documentElement.style.removeProperty('--hdr-h');
+    isScrollLocked = false;
+    window.scrollTo(0, y);
+  }
+}
+
+document.addEventListener('touchmove', (e) => {
+  if(!isScrollLocked) return;
+  const el = e.target && e.target.closest ? e.target : (e.target && e.target.parentElement);
+  const qbox = el ? el.closest('.qbox') : null;
+  if(!qbox){
+    e.preventDefault();
+    return;
+  }
+  if(qbox.scrollHeight <= qbox.clientHeight){
+    e.preventDefault();
+  }
+}, { passive: false });
+
+/* ============ حفظ واستعادة المكان عند عمل Refresh ============ */
+if('scrollRestoration' in history){
+  history.scrollRestoration = 'manual';
+}
+
+function buildHash(r){
+  if(r && r.page === 'subject' && r.sid){
+    const tab = r.tab === 'practical' ? 'practical' : 'theory';
+    return `#subject=${encodeURIComponent(r.sid)}&tab=${encodeURIComponent(tab)}`;
+  }
+  return '';
+}
+
+function parseHash(){
+  const raw = (location.hash || '').replace(/^#/, '');
+  if(!raw) return null;
+  const params = new URLSearchParams(raw);
+  const sid = params.get('subject');
+  if(!sid || !SUBJECTS.some(s => s.id === sid)) return null;
+  const tab = params.get('tab') === 'practical' ? 'practical' : 'theory';
+  return { page: 'subject', sid, tab };
+}
+
+function urlForRoute(r){
+  return location.pathname + location.search + buildHash(r);
+}
+
+function safeReplaceState(state, r){
+  try{ history.replaceState(state, '', urlForRoute(r)); }
+  catch(e){ try{ history.replaceState(state, ''); }catch(_){} }
+}
+
+function safePushState(state, r){
+  try{ history.pushState(state, '', urlForRoute(r)); }
+  catch(e){ try{ history.pushState(state, ''); }catch(_){} }
+}
+
+function restoreInitialRoute(){
+  const fromHash = parseHash();
+  if(fromHash) return fromHash;
+  const fromSession = ssGet(KEYS.route, null);
+  if(fromSession && fromSession.page === 'subject' && SUBJECTS.some(s => s.id === fromSession.sid)){
+    return {
+      page: 'subject',
+      sid: fromSession.sid,
+      tab: fromSession.tab === 'practical' ? 'practical' : 'theory'
+    };
+  }
+  return { page: 'home', sid: null, tab: 'theory' };
+}
+
+let route = restoreInitialRoute();
+let savedScrollY = Math.max(0, Number(ssGet(KEYS.scroll, 0)) || 0);
+let scrollRestored = false;
+let quizRestoreDone = false;
+
+function saveRoute(){
+  ssSet(KEYS.route, { page: route.page, sid: route.sid, tab: route.tab });
+}
+
+function saveViewState(){
+  saveRoute();
+  const y = isScrollLocked ? lockedScrollY : (window.scrollY || document.documentElement.scrollTop || 0);
+  ssSet(KEYS.scroll, y);
+}
+
+let scrollSaveTimer = null;
+window.addEventListener('scroll', () => {
+  if(!scrollRestored || isScrollLocked) return;
+  clearTimeout(scrollSaveTimer);
+  scrollSaveTimer = setTimeout(() => {
+    if(!isScrollLocked) ssSet(KEYS.scroll, window.scrollY || document.documentElement.scrollTop || 0);
+  }, 100);
+}, { passive: true });
+
+window.addEventListener('pagehide', () => {
+  if(!scrollRestored) return;
+  saveViewState();
+});
+
 const lid = (sid, side, num) => `${sid}-${side[0]}${num}`;
 const pc = (x, n) => n ? Math.round(x / n * 100) : 0;
 
@@ -915,11 +1085,16 @@ function render(){
     const s = SUBJECTS.find(x => x.id === route.sid);
     if(!s){
       route = { page: 'home', sid: null, tab: 'theory' };
+      saveRoute();
       $('#title').textContent = 'المواد الدراسية';
       v.innerHTML = errBanner + '<div class="grid" id="subjectsGrid">' + DataService.getSubjects().map(homeCard).join('') + '</div>';
       return;
     }
     $('#title').textContent = s.name;
+    if(isWaiting){
+      v.innerHTML = `<div class="card" style="text-align:center;padding:40px 16px"><div class="spinner"></div><div class="small">جاري تحميل المحاضرات والأسئلة...</div></div>`;
+      return;
+    }
     v.innerHTML = errBanner + subjectView(s);
   }
 }
@@ -930,57 +1105,84 @@ let historyReady = false, lastBackTime = 0, rearmTimer = null;
 function ensureHistoryGuard(){
   if(historyReady) return;
   historyReady = true;
-  history.replaceState({ p: 'guard' }, '');
-  history.pushState({ p: 'home' }, '');
+  safeReplaceState({ p: 'guard' }, { page: 'home', sid: null, tab: 'theory' });
+  safePushState({ p: 'home' }, { page: 'home', sid: null, tab: 'theory' });
 }
 document.addEventListener('pointerdown', ensureHistoryGuard, { once: true, capture: true });
 
 function initHistory(){
   clearTimeout(rearmTimer);
-  if(historyReady){
-    history.replaceState({ p: 'home' }, '');
+  historyReady = true;
+  const st = history.state;
+  if(st && (st.p === 'home' || st.p === 'subject' || st.p === 'quiz')){
+    if(st.p === 'home' && route.page === 'home'){
+      safeReplaceState({ p: 'home' }, route);
+    } else if(st.p === 'subject' && route.page === 'subject'){
+      safeReplaceState({ p: 'subject', sid: route.sid, tab: route.tab }, route);
+    }
     return;
   }
-  ensureHistoryGuard();
+  const homeRoute = { page: 'home', sid: null, tab: 'theory' };
+  safeReplaceState({ p: 'guard' }, homeRoute);
+  safePushState({ p: 'home' }, homeRoute);
+  if(route.page === 'subject'){
+    safePushState({ p: 'subject', sid: route.sid, tab: route.tab }, route);
+  }
 }
 
 function openSubject(id){
   clearTimeout(rearmTimer);
   ensureHistoryGuard();
   if(history.state && history.state.p === 'guard'){
-    history.pushState({ p: 'home' }, '');
+    safePushState({ p: 'home' }, { page: 'home', sid: null, tab: 'theory' });
   }
+  scrollRestored = true;
+  quizRestoreDone = true;
   route = { page: 'subject', sid: id, tab: 'theory' };
-  history.pushState({ p: 'subject', sid: id }, '');
+  savedScrollY = 0;
+  ssSet(KEYS.scroll, 0);
+  ssRemove(KEYS.quiz);
+  saveRoute();
+  safePushState({ p: 'subject', sid: id, tab: 'theory' }, route);
   render();
-  scrollTo(0, 0);
+  window.scrollTo(0, 0);
 }
 
 window.addEventListener('popstate', (e) => {
   if($('#resetModal').classList.contains('open')){
+    pendingReset = null;
     $('#resetModal').classList.remove('open');
-    history.pushState({ p: route.page, sid: route.sid }, '');
+    syncScrollLock();
+    safePushState({ p: route.page, sid: route.sid, tab: route.tab }, route);
     return;
   }
 
   const st = e.state || {};
   if(st.p === 'quiz') return;
+
   $('#quiz').classList.remove('open');
+  ssRemove(KEYS.quiz);
 
   if(st.p === 'subject' && st.sid){
-    route = { page: 'subject', sid: st.sid, tab: route.tab || 'theory' };
+    route = { page: 'subject', sid: st.sid, tab: st.tab || route.tab || 'theory' };
+    saveRoute();
     render();
+    syncScrollLock();
     return;
   }
 
   if(st.p === 'home'){
     route = { page: 'home', sid: null, tab: 'theory' };
+    saveRoute();
     render();
+    syncScrollLock();
     return;
   }
 
   route = { page: 'home', sid: null, tab: 'theory' };
+  saveRoute();
   render();
+  syncScrollLock();
 
   const now = Date.now();
   if(now - lastBackTime < 2500){
@@ -992,7 +1194,7 @@ window.addEventListener('popstate', (e) => {
   clearTimeout(rearmTimer);
   rearmTimer = setTimeout(() => {
     if(history.state && history.state.p === 'guard'){
-      history.pushState({ p: 'home' }, '');
+      safePushState({ p: 'home' }, { page: 'home', sid: null, tab: 'theory' });
     }
   }, 2500);
 });
@@ -1020,13 +1222,19 @@ function subjectView(s){
   const hasPractical = practicalLectures.length > 0;
 
   if(!hasTheory && !hasPractical){
-    return `<div class="card small" style="text-align:center;padding:32px 16px">انتهى الامتحان.</div>`;
+    return `<div class="card small" style="text-align:center;padding:32px 16px">لم تُضف محاضرات لهذه المادة بعد.</div>`;
   }
 
   let side = route.tab;
   if(side === 'theory' && !hasTheory) side = 'practical';
   if(side === 'practical' && !hasPractical) side = 'theory';
-  route.tab = side;
+  if(route.tab !== side){
+    route.tab = side;
+    saveRoute();
+    if(history.state && history.state.p === 'subject'){
+      safeReplaceState({ p: 'subject', sid: route.sid, tab: side }, route);
+    }
+  }
 
   const bothSides = hasTheory && hasPractical;
   const lectures = side === 'theory' ? theoryLectures : practicalLectures;
@@ -1105,7 +1313,14 @@ function subjectView(s){
   return `${tabsHtml}${metaBar}<div class="lecture" id="lectures-${esc(s.id)}-${esc(side)}">${listHtml}</div>`;
 }
 
-function setTab(t){ route.tab = t; render(); }
+function setTab(t){
+  route.tab = t;
+  saveRoute();
+  if(history.state && history.state.p === 'subject'){
+    safeReplaceState({ p: 'subject', sid: route.sid, tab: t }, route);
+  }
+  render();
+}
 
 /* ============ تفويض الأحداث في الواجهة الرئيسية ============ */
 $('#view').addEventListener('click', e => {
@@ -1135,8 +1350,13 @@ function askReset(sid, side){
   pendingReset = { sid, side };
   $('#resetText').textContent = `هل تريد مسح جميع إجاباتك في ${SIDE[side]} لمادة ${s.name}؟`;
   $('#resetModal').classList.add('open');
+  syncScrollLock();
 }
-$('#resetCancel').onclick = () => { pendingReset = null; $('#resetModal').classList.remove('open'); };
+$('#resetCancel').onclick = () => {
+  pendingReset = null;
+  $('#resetModal').classList.remove('open');
+  syncScrollLock();
+};
 $('#resetConfirm').onclick = () => {
   if(!pendingReset) return;
   const { sid, side } = pendingReset;
@@ -1145,28 +1365,52 @@ $('#resetConfirm').onclick = () => {
   DataService.resetSectionAnswers(sid, side);
   showToast('تم تصفير إجابات هذا القسم', 2000);
   render();
+  syncScrollLock();
 };
 
 /* ============ 5) الاختبار التفاعلي المفصول حسب النوع ومراجعة الأخطاء ============ */
-let Q = { list: [], i: 0, wrong: [], total: 0, round: 1, type: 'mcq', mode: 'lecture', scopeLabel: '' };
+let Q = { list: [], i: 0, wrong: [], total: 0, round: 1, type: 'mcq', mode: 'lecture', scopeLabel: '', sid: '', side: '' };
+
+function saveActiveQuiz(){
+  if(!Q.list || !Q.list.length) return;
+  ssSet(KEYS.quiz, {
+    screen: 'quiz',
+    sid: Q.sid || route.sid,
+    side: Q.side || route.tab,
+    mode: Q.mode,
+    type: Q.type,
+    scopeLabel: Q.scopeLabel,
+    listIds: Q.list.map(q => q.id),
+    wrongIds: Q.wrong.map(q => q.id),
+    i: Q.i,
+    total: Q.total,
+    round: Q.round
+  });
+}
+
+function openQuizModal(sid){
+  if(!$('#quiz').classList.contains('open')){
+    $('#quiz').classList.add('open');
+    safePushState({ p: 'quiz', sid }, route);
+    syncScrollLock();
+  }
+}
 
 function startQuiz(sid, side, num, type){
   const l = DataService.getLectures(sid, side).find(x => Number(x.num) === Number(num));
-  if(!$('#quiz').classList.contains('open')){
-    $('#quiz').classList.add('open');
-    history.pushState({ p: 'quiz', sid }, '');
-  }
+  openQuizModal(sid);
 
   const allQs = l ? l.questions : [];
   const filtered = (type && type !== 'all') ? allQs.filter(q => qType(q) === type) : [...allQs];
 
   if(!filtered.length){
+    ssRemove(KEYS.quiz);
     const m = TYPE_META[type];
     const heading = m ? `${l ? l.title + ' · ' : ''}${m.title}` : (l ? l.title : 'محاضرة ' + num);
     $('#quizBox').innerHTML = `<h3 style="font-weight:600">${esc(heading)}</h3><p style="margin:10px 0;color:var(--mu)">لا توجد أسئلة من هذا النوع حالياً.</p><button type="button" class="pri" data-action="close-quiz">إغلاق</button>`;
     return;
   }
-  Q = { list: filtered, i: 0, wrong: [], total: filtered.length, round: 1, type: type || 'all', mode: 'lecture', scopeLabel: '' };
+  Q = { list: filtered, i: 0, wrong: [], total: filtered.length, round: 1, type: type || 'all', mode: 'lecture', scopeLabel: '', sid, side };
   showQ();
 }
 
@@ -1194,12 +1438,10 @@ function groupByType(questions){
 
 function openWrongQuiz(sid, side){
   const wrongLectures = getWrongLectures(sid, side);
-  if(!$('#quiz').classList.contains('open')){
-    $('#quiz').classList.add('open');
-    history.pushState({ p: 'quiz', sid }, '');
-  }
+  openQuizModal(sid);
 
   if(!wrongLectures.length){
+    ssRemove(KEYS.quiz);
     $('#quizBox').innerHTML = `<h3 style="font-weight:600">مراجعة الأخطاء</h3><p style="margin:10px 0;color:var(--mu)">لا توجد أخطاء مسجلة في هذا القسم حالياً.</p><button type="button" class="pri" data-action="close-quiz">إغلاق</button>`;
     return;
   }
@@ -1208,6 +1450,8 @@ function openWrongQuiz(sid, side){
     selectWrongScope(sid, side, wrongLectures[0].id);
     return;
   }
+
+  ssSet(KEYS.quiz, { screen: 'wrong-lecs', sid, side });
 
   const totalWrong = wrongLectures.reduce((sum, l) => sum + l.wrongQs.length, 0);
   const lecChoices = wrongLectures.map(l => `
@@ -1231,6 +1475,7 @@ function openWrongQuiz(sid, side){
       </button>
     </div>
   `;
+  $('#quizBox').scrollTop = 0;
 }
 
 function selectWrongScope(sid, side, lecKey){
@@ -1245,6 +1490,7 @@ function selectWrongScope(sid, side, lecKey){
   } else {
     const lec = wrongLectures.find(l => String(l.id) === String(lecKey));
     if(!lec){
+      ssRemove(KEYS.quiz);
       $('#quizBox').innerHTML = `<h3 style="font-weight:600">مراجعة الأخطاء</h3><p style="margin:10px 0;color:var(--mu)">لا توجد أخطاء مسجلة في هذه المحاضرة حالياً.</p><button type="button" class="pri" data-action="close-quiz">إغلاق</button>`;
       return;
     }
@@ -1262,6 +1508,8 @@ function selectWrongScope(sid, side, lecKey){
     startWrongQuiz(sid, side, lecKey, 'all', scopeLabel, groups);
     return;
   }
+
+  ssSet(KEYS.quiz, { screen: 'wrong-types', sid, side, lecKey });
 
   const choices = available.map(t => {
     const m = TYPE_META[t];
@@ -1284,6 +1532,7 @@ function selectWrongScope(sid, side, lecKey){
     <div class="type-choice-list">${choices}</div>
     ${backToLecsHtml}
   `;
+  $('#quizBox').scrollTop = 0;
 }
 
 function startWrongQuiz(sid, side, lecKey, type, cachedLabel, cachedGroups){
@@ -1304,18 +1553,22 @@ function startWrongQuiz(sid, side, lecKey, type, cachedLabel, cachedGroups){
 
   const list = type === 'all' ? groups.all : (groups[type] || []);
   if(!list.length){
+    ssRemove(KEYS.quiz);
     $('#quizBox').innerHTML = `<h3 style="font-weight:600">مراجعة الأخطاء</h3><p style="margin:10px 0;color:var(--mu)">لا توجد أخطاء من هذا النوع حالياً.</p><button type="button" class="pri" data-action="close-quiz">إغلاق</button>`;
     return;
   }
-  Q = { list: [...list], i: 0, wrong: [], total: list.length, round: 1, type, mode: 'wrong', scopeLabel };
+  Q = { list: [...list], i: 0, wrong: [], total: list.length, round: 1, type, mode: 'wrong', scopeLabel, sid, side };
   showQ();
 }
 
 function closeQuiz(){
   $('#quiz').classList.remove('open');
+  ssRemove(KEYS.quiz);
   render();
+  syncScrollLock();
   if(history.state && history.state.p === 'quiz') history.back();
 }
+
 function head(){
   const m = TYPE_META[Q.type];
   const tLabel = m ? m.short : '';
@@ -1334,18 +1587,26 @@ function head(){
 
 function showQ(){
   if(Q.i >= Q.list.length) return endRound();
+  saveActiveQuiz();
   const q = Q.list[Q.i], t = qType(q);
   let b = head() + `<h3 class="question-text" style="margin:14px 0;font-weight:600;line-height:1.6">${esc(q.q)}</h3>`;
   if(t === 'mcq' && Array.isArray(q.options)) b += q.options.map((o, n) => `<button type="button" class="opt" data-action="ans-mcq" data-idx="${n}">${esc(o)}</button>`).join('');
   if(t === 'tf') b += `<button type="button" class="opt" data-action="ans-tf" data-val="true">صح</button><button type="button" class="opt" data-action="ans-tf" data-val="false">خطأ</button>`;
   $('#quizBox').innerHTML = b + '<div id="fb"></div>';
+  $('#quizBox').scrollTop = 0;
 }
 
 function record(ok){
   const q = Q.list[Q.i];
   DataService.saveAnswer(q.id, ok);
-  if(!ok) Q.wrong.push(q);
+  if(!ok){
+    if(!Q.wrong.some(x => x.id === q.id)) Q.wrong.push(q);
+  } else {
+    Q.wrong = Q.wrong.filter(x => x.id !== q.id);
+  }
+  saveActiveQuiz();
 }
+
 function answer(a){
   const q = Q.list[Q.i], t = qType(q), ok = a === q.answer;
   document.querySelectorAll('.opt').forEach((el, n) => {
@@ -1355,9 +1616,12 @@ function answer(a){
     else if(v === a) el.classList.add('wrong');
   });
   record(ok);
-  $('#fb').innerHTML = `<div class="exp"><b>${ok ? IC.check + 'إجابة صحيحة' : IC.x + 'إجابة خاطئة'}</b>${q.exp ? '<br>' + esc(q.exp) : ''}</div><button type="button" class="pri" style="width:100%;margin-top:12px" data-action="next-q">التالي</button>`;
+  const showExp = q.exp && !(t === 'tf' && ok);
+  $('#fb').innerHTML = `<div class="exp"><b>${ok ? IC.check + 'إجابة صحيحة' : IC.x + 'إجابة خاطئة'}</b>${showExp ? '<br>' + esc(q.exp) : ''}</div><button type="button" class="pri" style="width:100%;margin-top:12px" data-action="next-q">التالي</button>`;
 }
+
 function endRound(){
+  saveActiveQuiz();
   const m = TYPE_META[Q.type];
   const tTag = m ? ` (${m.short})` : '';
   if(Q.wrong.length){
@@ -1366,9 +1630,93 @@ function endRound(){
       <button type="button" class="pri" style="width:100%" data-action="retry-wrong">إعادة الأسئلة الخاطئة</button>
       <button type="button" style="width:100%" data-action="close-quiz">إعادتها لاحقاً بعد مراجعة المادة</button>
     </div>`;
+    $('#quizBox').scrollTop = 0;
     return;
   }
   $('#quizBox').innerHTML = `<h3 style="font-weight:600">أحسنت</h3><p style="margin:10px 0;color:var(--mu)">أنهيت الاختبار${tTag} (${formatQuestions(Q.total)}) وأتقنت جميع الأسئلة${Q.round > 1 ? ' بعد المراجعة' : ''}.</p><button type="button" class="pri" style="width:100%" data-action="close-quiz">إغلاق</button>`;
+  $('#quizBox').scrollTop = 0;
+}
+
+function restoreQuizState(){
+  const saved = ssGet(KEYS.quiz, null);
+  if(!saved || !saved.sid || !saved.side) return false;
+  if(route.page !== 'subject' || route.sid !== saved.sid){
+    ssRemove(KEYS.quiz);
+    return false;
+  }
+  const hasQuizHist = Boolean(history.state && history.state.p === 'quiz');
+  const ensureQuizOpen = () => {
+    $('#quiz').classList.add('open');
+    if(!hasQuizHist) safePushState({ p: 'quiz', sid: saved.sid }, route);
+    syncScrollLock(savedScrollY);
+  };
+
+  if(saved.screen === 'wrong-lecs'){
+    const wl = getWrongLectures(saved.sid, saved.side);
+    if(!wl.length){ ssRemove(KEYS.quiz); return false; }
+    ensureQuizOpen();
+    openWrongQuiz(saved.sid, saved.side);
+    return true;
+  }
+  if(saved.screen === 'wrong-types'){
+    const wl = getWrongLectures(saved.sid, saved.side);
+    if(!wl.length){ ssRemove(KEYS.quiz); return false; }
+    ensureQuizOpen();
+    selectWrongScope(saved.sid, saved.side, saved.lecKey);
+    return true;
+  }
+  if(saved.screen === 'quiz' && Array.isArray(saved.listIds)){
+    const qMap = new Map(State.questions.map(q => [q.id, q]));
+    const list = saved.listIds.map(id => qMap.get(id)).filter(q => q && Boolean(TYPE_META[qType(q)]));
+    if(!list.length){ ssRemove(KEYS.quiz); return false; }
+    const wrong = Array.isArray(saved.wrongIds)
+      ? saved.wrongIds.map(id => qMap.get(id)).filter(q => q && Boolean(TYPE_META[qType(q)]))
+      : [];
+    const idx = Math.min(Math.max(0, Number(saved.i) || 0), list.length);
+    Q = {
+      list,
+      i: idx,
+      wrong,
+      total: Number(saved.total) || list.length,
+      round: Number(saved.round) || 1,
+      type: saved.type || 'mcq',
+      mode: saved.mode || 'lecture',
+      scopeLabel: saved.scopeLabel || '',
+      sid: saved.sid,
+      side: saved.side
+    };
+    ensureQuizOpen();
+    showQ();
+    return true;
+  }
+  ssRemove(KEYS.quiz);
+  return false;
+}
+
+function tryRestoreDynamicState(){
+  const dataReady = loaded.lectures && loaded.questions;
+  if(!dataReady && !syncErr) return;
+
+  if(!quizRestoreDone){
+    quizRestoreDone = true;
+    const restoredQuiz = restoreQuizState();
+    if(restoredQuiz){
+      scrollRestored = true;
+      return;
+    }
+    if(history.state && history.state.p === 'quiz'){
+      if(route.page === 'subject') safeReplaceState({ p: 'subject', sid: route.sid, tab: route.tab }, route);
+      else safeReplaceState({ p: 'home' }, route);
+    }
+  }
+
+  if(!scrollRestored){
+    scrollRestored = true;
+    const targetY = savedScrollY;
+    requestAnimationFrame(() => {
+      if(!isScrollLocked) window.scrollTo(0, targetY);
+    });
+  }
 }
 
 $('#quizBox').addEventListener('click', e => {
@@ -1391,7 +1739,13 @@ $('#quizBox').addEventListener('click', e => {
 /* ============ 6) الثيم والتشغيل ============ */
 $('#backBtn').onclick = () => {
   if(history.state && history.state.p === 'subject') history.back();
-  else { route = { page: 'home', sid: null, tab: 'theory' }; render(); }
+  else {
+    ssRemove(KEYS.quiz);
+    route = { page: 'home', sid: null, tab: 'theory' };
+    saveRoute();
+    safeReplaceState({ p: 'home' }, route);
+    render();
+  }
 };
 function setTheme(t){
   document.documentElement.dataset.theme = t;
@@ -1405,6 +1759,7 @@ $('#themeBtn').onclick = () => setTheme(document.documentElement.dataset.theme =
 setTheme(lsGetRaw(KEYS.theme, 'dark') || 'dark');
 render();
 initHistory();
+tryRestoreDynamicState();
 startCloudSync();
 
 if ('serviceWorker' in navigator) {
