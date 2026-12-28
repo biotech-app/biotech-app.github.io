@@ -109,7 +109,6 @@ button:focus-visible, .subject-card:focus-visible {
   <header>
     <div class="row"><button id="backBtn" class="hide">→</button><h1 id="title">المواد الدراسية</h1></div>
     <div class="row">
-      <button id="examsBtn" class="sm" title="جدول الامتحانات">الامتحانات</button>
       <button id="themeBtn" title="تبديل الوضع" aria-label="تبديل الوضع"></button>
     </div>
   </header>
@@ -118,22 +117,12 @@ button:focus-visible, .subject-card:focus-visible {
 
 <div id="quiz" class="modal-bg"><div class="qbox" id="quizBox"></div></div>
 
-<div id="examsModal" class="modal-bg">
-  <div class="qbox" style="max-width:480px">
-    <div class="row" style="justify-content:space-between;margin-bottom:10px">
-      <h3>جدول الامتحانات القادمة</h3>
-      <button id="examsClose" aria-label="إغلاق">×</button>
-    </div>
-    <div id="examsModalBody"></div>
-  </div>
-</div>
-
 <div id="resetModal" class="modal-bg">
   <div class="qbox" style="max-width:400px">
-    <h3>تصفير التقدّم</h3>
+    <h3>تصفير الإجابات</h3>
     <p id="resetText" style="margin:10px 0"></p>
     <div class="row" style="margin-top:14px">
-      <button class="danger" id="resetConfirm" style="flex:1">نعم، صفّر التقدّم</button>
+      <button class="danger" id="resetConfirm" style="flex:1">نعم، صفّر الإجابات</button>
       <button id="resetCancel" style="flex:1">إلغاء</button>
     </div>
   </div>
@@ -293,7 +282,6 @@ function startCloudSync(){
 /* ============ 4) العرض والحسابات ============ */
 const $ = s => document.querySelector(s);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const subjName = id => (SUBJECTS.find(x => x.id === id) || { name: id }).name;
 const SIDE = { theory: 'النظري', practical: 'العملي' };
 const KIND = { monthly: 'شهري', final: 'فاينل' };
 const svg = d => `<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -330,16 +318,6 @@ const lecStat = l => {
     else if(a[q.id] === false) w++;
   });
   return { n: l.questions.length, c, w };
-};
-
-const sidePct = (sid, side) => {
-  const L = DataService.getLectures(sid, side);
-  if(!L.length) return 0;
-  const totalRatio = L.reduce((sum, l) => {
-    const st = lecStat(l);
-    return sum + (st.n ? (st.c / st.n) : 0);
-  }, 0);
-  return Math.round((totalRatio / L.length) * 100);
 };
 
 function render(){
@@ -411,9 +389,8 @@ window.addEventListener('popstate', (e) => {
   }
 
   const st = e.state || {};
-  if(st.p === 'quiz' || st.p === 'exams') return;
+  if(st.p === 'quiz') return;
   $('#quiz').classList.remove('open');
-  $('#examsModal').classList.remove('open');
 
   if(st.p === 'subject' && st.sid){
     route = { page: 'subject', sid: st.sid, tab: route.tab || 'theory' };
@@ -453,21 +430,16 @@ function homeCard(s){
     .sort((a, b) => a.d - b.d);
   const ex = upcoming[0];
   const moreCount = upcoming.length > 1 ? ` <span class="badge">+${upcoming.length - 1}</span>` : '';
-  const tp = sidePct(s.id, 'theory'), pp = sidePct(s.id, 'practical');
   return `<div class="card subject-card" id="subject-${esc(s.id)}" data-sid="${esc(s.id)}">
-    <div class="icon">${s.icon}</div><h3 style="margin-bottom:8px">${esc(s.name)}</h3>
-    <div class="small">تقدّم النظري: ${tp}%</div>
-    <div class="bar"><i style="width:${tp}%"></i></div>
-    <div class="small" style="margin-top:6px">تقدّم العملي: ${pp}%</div>
-    <div class="bar"><i style="width:${pp}%"></i></div>
+    <div class="icon">${s.icon}</div><h3>${esc(s.name)}</h3>
     ${ex ? `<div style="margin-top:10px"><span class="badge">امتحان ${esc(KIND[ex.kind] || ex.kind || '')} ${esc(SIDE[ex.side] || ex.side || '')}</span> <b>${ex.d === 0 ? 'اليوم' : 'بعد ' + ex.d + ' يوم'}</b>${moreCount}</div>` : ''}</div>`;
 }
 
 function subjectView(s){
-  const side = route.tab, p = sidePct(s.id, side);
+  const side = route.tab;
   const lectures = DataService.getLectures(s.id, side);
   const hasAnyAns = lectures.some(l => { const st = lecStat(l); return st.c > 0 || st.w > 0; });
-  const shareInfo = lectures.length ? `موزّعة بالتساوي على ${lectures.length} محاضرة` : 'لا توجد محاضرات مضافة بعد';
+  const countInfo = lectures.length ? `عدد المحاضرات: ${lectures.length}` : 'لا توجد محاضرات مضافة بعد';
 
   const ans = DataService.getAnswers();
   const wrongCount = lectures.reduce((sum, l) => sum + l.questions.filter(q => ans[q.id] === false).length, 0);
@@ -491,13 +463,11 @@ function subjectView(s){
   }).join('') : `<div class="card small">لم تُضف محاضرات لهذا القسم بعد.</div>`;
 
   return `${examsBanner}<div class="tabs"><button type="button" id="tab-theory" class="${side === 'theory' ? 'on' : ''}" data-action="tab" data-tab="theory">الجانب النظري</button><button type="button" id="tab-practical" class="${side === 'practical' ? 'on' : ''}" data-action="tab" data-tab="practical">الجانب العملي</button></div>
-  <div class="card" id="progress-${esc(side)}">
+  <div class="card" id="controls-${esc(side)}">
     <div class="row" style="justify-content:space-between">
-      <b>تقدّم ${SIDE[side]}: ${p}%</b>
-      ${hasAnyAns ? `<button type="button" class="sm" data-action="reset-sec" data-sid="${esc(s.id)}" data-side="${esc(side)}">تصفير التقدّم</button>` : `<span class="small">${shareInfo}</span>`}
+      <span class="small">${countInfo}</span>
+      ${hasAnyAns ? `<button type="button" class="sm" data-action="reset-sec" data-sid="${esc(s.id)}" data-side="${esc(side)}">تصفير الإجابات</button>` : ''}
     </div>
-    <div class="bar"><i style="width:${p}%"></i></div>
-    ${hasAnyAns ? `<div class="small">${shareInfo}</div>` : ''}
     <div class="row" style="justify-content:space-between;margin-top:10px;padding-top:10px;border-top:1px solid var(--bd)">
       <label class="check-line"><input type="checkbox" id="shuffleChk" ${shuffleMode ? 'checked' : ''}>خلط الأسئلة والخيارات</label>
       ${wrongCount > 0 ? `<button type="button" class="sm danger" data-action="quiz-wrong" data-sid="${esc(s.id)}" data-side="${esc(side)}">اختبار في أخطائي السابقة (${wrongCount})</button>` : ''}
@@ -507,27 +477,6 @@ function subjectView(s){
 }
 
 function setTab(t){ route.tab = t; render(); }
-
-/* ============ جدول الامتحانات الكامل ============ */
-$('#examsBtn').onclick = () => {
-  const list = DataService.getExamSchedules()
-    .map(e => ({ ...e, d: daysLeft(e.date) }))
-    .filter(e => e.d >= 0)
-    .sort((a, b) => a.d - b.d);
-  $('#examsModalBody').innerHTML = list.length ? list.map(e => `<div style="padding:10px;border-radius:12px;background:var(--card2);margin-bottom:8px">
-    <div class="row" style="justify-content:space-between">
-      <b>${esc(subjName(e.subjectId))}</b>
-      <span class="badge">${e.d === 0 ? 'اليوم' : 'بعد ' + e.d + ' يوم'}</span>
-    </div>
-    <div class="small" style="margin-top:4px">امتحان ${esc(KIND[e.kind] || e.kind || '')} (${esc(SIDE[e.side] || e.side || '')}) — <span dir="ltr">${esc(e.date)}</span></div>
-  </div>`).join('') : '<p class="small">لا توجد مواعيد امتحانات قادمة حالياً.</p>';
-  $('#examsModal').classList.add('open');
-  history.pushState({ p: 'exams', sid: route.sid }, '');
-};
-$('#examsClose').onclick = () => {
-  $('#examsModal').classList.remove('open');
-  if(history.state && history.state.p === 'exams') history.back();
-};
 
 /* ============ تفويض الأحداث في الواجهة الرئيسية ============ */
 $('#view').addEventListener('change', e => {
@@ -556,13 +505,13 @@ $('#view').addEventListener('click', e => {
   }
 });
 
-/* ============ تصفير التقدّم للقسم ============ */
+/* ============ تصفير الإجابات للقسم ============ */
 let pendingReset = null;
 function askReset(sid, side){
   const s = SUBJECTS.find(x => x.id === sid);
   if(!s) return;
   pendingReset = { sid, side };
-  $('#resetText').textContent = `هل تريد مسح جميع إجاباتك في قسم (${SIDE[side]}) لمادة ${s.name} وإعادة النسبة إلى 0%؟`;
+  $('#resetText').textContent = `هل تريد مسح جميع إجاباتك في قسم (${SIDE[side]}) لمادة ${s.name}؟`;
   $('#resetModal').classList.add('open');
 }
 $('#resetCancel').onclick = () => { pendingReset = null; $('#resetModal').classList.remove('open'); };
@@ -572,7 +521,7 @@ $('#resetConfirm').onclick = () => {
   pendingReset = null;
   $('#resetModal').classList.remove('open');
   DataService.resetSectionAnswers(sid, side);
-  showToast('تم تصفير تقدّم هذا القسم', 2000);
+  showToast('تم تصفير إجابات هذا القسم', 2000);
   render();
 };
 
