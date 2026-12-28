@@ -17,7 +17,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
-<script>try{var t=localStorage.getItem('bio_theme');if(t){document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#0a1628':'#f3f7fb');}}catch(e){}</script>
+<script>try{var t=localStorage.getItem('bio_theme');if(t){document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#0a1628':'#eaf1f7');}}catch(e){}</script>
 <style>
 .spinner {
   display: block;
@@ -33,37 +33,55 @@
 
 :root {
   --bg: #0a1628;
-  --hdr: rgba(18, 35, 64, 0.85);
+  --hdr: rgba(18, 35, 64, 0.88);
   --card: #122340;
+  --card-empty: rgba(18, 35, 64, 0.7);
   --card2: #1a3052;
   --tx: #e8f1fa;
   --mu: #8fa6c2;
   --ac: #22c3d6;
   --on-ac: #04202a;
+  --tf-bg: rgba(34, 195, 214, 0.12);
+  --tf-bd: rgba(34, 195, 214, 0.34);
+  --tf-tx: #7be3ef;
+  --tf-pill: rgba(34, 195, 214, 0.22);
   --ok: #2ecc8f;
   --on-ok: #04202a;
   --bad: #ef5b6b;
-  --bd: rgba(143, 166, 194, 0.16);
-  --bd-strong: rgba(143, 166, 194, 0.28);
-  --shadow: 0 4px 18px rgba(0, 0, 0, 0.24);
-  --shadow-hov: 0 10px 28px rgba(0, 0, 0, 0.36);
+  --bd: rgba(143, 166, 194, 0.22);
+  --bd-strong: rgba(143, 166, 194, 0.34);
+  --lec-bd: rgba(34, 195, 214, 0.28);
+  --lec-bd-empty: rgba(143, 166, 194, 0.22);
+  --lec-accent-empty: rgba(143, 166, 194, 0.42);
+  --shadow: 0 3px 12px rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.2);
+  --shadow-soft: 0 2px 6px rgba(0, 0, 0, 0.16);
+  --shadow-hov: 0 8px 24px rgba(0, 0, 0, 0.38);
 }
 [data-theme=light] {
-  --bg: #f3f7fb;
-  --hdr: rgba(255, 255, 255, 0.88);
+  --bg: #eaf1f7;
+  --hdr: rgba(255, 255, 255, 0.92);
   --card: #ffffff;
-  --card2: #e7eff7;
+  --card-empty: #f8fbfe;
+  --card2: #e3ecf5;
   --tx: #0e2238;
-  --mu: #587290;
+  --mu: #526b87;
   --ac: #0a7e91;
   --on-ac: #ffffff;
+  --tf-bg: #e7f4f7;
+  --tf-bd: #8ec7d2;
+  --tf-tx: #076070;
+  --tf-pill: rgba(10, 126, 145, 0.14);
   --ok: #108a5a;
   --on-ok: #ffffff;
   --bad: #d63b4c;
-  --bd: rgba(14, 34, 56, 0.08);
-  --bd-strong: rgba(14, 34, 56, 0.16);
-  --shadow: 0 4px 16px rgba(14, 34, 56, 0.06), 0 1px 3px rgba(14, 34, 56, 0.04);
-  --shadow-hov: 0 10px 26px rgba(14, 34, 56, 0.10), 0 2px 6px rgba(14, 34, 56, 0.05);
+  --bd: #cfdde9;
+  --bd-strong: #b4c8da;
+  --lec-bd: #b9d1de;
+  --lec-bd-empty: #cfdce8;
+  --lec-accent-empty: #b4c6d8;
+  --shadow: 0 2px 8px rgba(14, 34, 56, 0.07), 0 1px 2px rgba(14, 34, 56, 0.05);
+  --shadow-soft: 0 1px 4px rgba(14, 34, 56, 0.04);
+  --shadow-hov: 0 8px 20px rgba(14, 34, 56, 0.11), 0 2px 4px rgba(14, 34, 56, 0.06);
 }
 
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
@@ -89,6 +107,16 @@ button.pri {
   color: var(--on-ac);
   font-weight: 600;
 }
+button.tf-btn {
+  background: var(--tf-bg);
+  color: var(--tf-tx);
+  border: 1px solid var(--tf-bd);
+}
+button.essay-btn {
+  background: var(--card2);
+  color: var(--tx);
+  border: 1px solid var(--bd-strong);
+}
 button.danger {
   background: var(--bad);
   color: #ffffff;
@@ -109,6 +137,7 @@ button:disabled { opacity: .6; cursor: not-allowed; }
   justify-content: center;
   border-radius: 12px;
   background: var(--card2);
+  border: 1px solid var(--bd);
 }
 .icon-btn .ic { margin: 0; }
 
@@ -141,7 +170,7 @@ main { max-width: 900px; margin: auto; padding: 18px 16px 32px; }
 .card {
   background: var(--card);
   border: 1px solid var(--bd);
-  border-radius: 18px;
+  border-radius: 16px;
   padding: 18px;
   box-shadow: var(--shadow);
 }
@@ -154,6 +183,8 @@ main { max-width: 900px; margin: auto; padding: 18px 16px 32px; }
   justify-content: center;
   text-align: center;
   padding: 26px 16px;
+  border: 1.5px solid var(--bd);
+  border-radius: 16px;
   transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
 }
 .subject-card:active { transform: scale(0.985); }
@@ -196,7 +227,7 @@ main { max-width: 900px; margin: auto; padding: 18px 16px 32px; }
   margin: 4px 0 14px;
   padding: 4px;
   background: var(--card2);
-  border: 1px solid var(--bd);
+  border: 1.5px solid var(--bd);
   border-radius: 14px;
 }
 .tabs button {
@@ -219,14 +250,17 @@ main { max-width: 900px; margin: auto; padding: 18px 16px 32px; }
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px;
-  padding: 2px 4px 12px;
+  gap: 10px;
+  padding: 14px 18px;
+  margin-bottom: 12px;
+  border: 1.5px solid var(--bd);
+  border-radius: 14px;
 }
 .section-head {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 .section-title {
   font-size: .98rem;
@@ -239,7 +273,11 @@ main { max-width: 900px; margin: auto; padding: 18px 16px 32px; }
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 18px;
+  padding: 18px 20px;
+  border: 1.5px solid var(--lec-bd);
+  border-right: 4px solid var(--ac);
+  border-radius: 14px;
+  transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
 }
 .lecture-item.is-empty {
   flex-direction: row;
@@ -247,12 +285,90 @@ main { max-width: 900px; margin: auto; padding: 18px 16px 32px; }
   justify-content: space-between;
   gap: 12px;
   padding: 15px 18px;
+  background: var(--card-empty);
+  border: 1.5px solid var(--lec-bd-empty);
+  border-right: 4px solid var(--lec-accent-empty);
+  box-shadow: var(--shadow-soft);
 }
 .lecture-item.is-empty b { color: var(--mu); font-weight: 500; }
 .lec-main { flex: 1; min-width: 0; }
 .lec-main b { display: block; font-size: 1rem; font-weight: 600; }
 .lec-body { margin-top: 10px; }
-.lec-btn { width: 100%; padding: 10px 20px; }
+
+.lec-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+.lec-btn {
+  flex: 1 1 130px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  text-align: right;
+  line-height: 1.25;
+}
+.lec-btn:active { transform: scale(0.98); }
+.lec-btn-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+.lec-btn-title {
+  font-size: .9rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.lec-btn-sub {
+  font-size: .72rem;
+  font-weight: 400;
+  opacity: .84;
+  white-space: nowrap;
+}
+.btn-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 99px;
+  font-size: .76rem;
+  font-weight: 600;
+  flex-shrink: 0;
+  direction: ltr;
+}
+button.pri .btn-count {
+  background: rgba(4, 32, 42, 0.16);
+  color: var(--on-ac);
+}
+[data-theme=light] button.pri .btn-count {
+  background: rgba(255, 255, 255, 0.24);
+}
+button.tf-btn .btn-count {
+  background: var(--tf-pill);
+  color: var(--tf-tx);
+}
+button.essay-btn .btn-count {
+  background: var(--bd-strong);
+  color: var(--tx);
+}
+
+.type-choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+.type-choice-list .lec-btn {
+  flex: none;
+  width: 100%;
+  padding: 12px 16px;
+}
 
 .bar-label {
   display: flex;
@@ -272,6 +388,7 @@ main { max-width: 900px; margin: auto; padding: 18px 16px 32px; }
   padding: 5px 12px;
   border-radius: 99px;
   background: var(--card2);
+  border: 1px solid var(--bd);
   color: var(--mu);
   font-size: .78rem;
   font-weight: 500;
@@ -286,10 +403,14 @@ main { max-width: 900px; margin: auto; padding: 18px 16px 32px; }
     justify-content: space-between;
     gap: 24px;
   }
-  .lec-btn {
-    width: auto;
-    min-width: 148px;
+  .lec-actions {
+    flex-direction: column;
+    width: 215px;
     flex-shrink: 0;
+  }
+  .lec-btn {
+    flex: none;
+    width: 100%;
   }
 }
 
@@ -392,7 +513,14 @@ button:focus-visible, .subject-card:focus-visible {
     box-shadow: var(--shadow-hov);
     border-color: var(--ac);
   }
+  .lecture-item:not(.is-empty):hover {
+    border-color: var(--ac);
+    box-shadow: var(--shadow-hov);
+  }
   button.pri:not(:disabled):hover { opacity: .92; }
+  button.tf-btn:not(:disabled):hover { background: rgba(34, 195, 214, 0.19); }
+  [data-theme=light] button.tf-btn:not(:disabled):hover { background: #d9eef3; }
+  button.essay-btn:not(:disabled):hover { border-color: var(--ac); }
   button.danger:not(:disabled):hover { opacity: .92; }
   .opt:not(:disabled):hover { border-color: var(--ac); }
 }
@@ -487,6 +615,21 @@ const SUBJECTS = [
   {id:'parasitology', name:'طفيليات طبية',      icon:'🔬', bg:'rgba(245,158,11,0.14)', bd:'rgba(245,158,11,0.28)'},
   {id:'fermentation', name:'تقنيات التخمر',      icon:'⚗️', bg:'rgba(20,184,166,0.14)', bd:'rgba(20,184,166,0.28)'}
 ];
+
+const TYPE_META = {
+  mcq:   { title: 'MCQ',   sub: 'اختيار من متعدد', short: 'MCQ',   cls: 'pri' },
+  tf:    { title: 'T/F',   sub: 'صح أو خطأ',       short: 'T/F',   cls: 'tf-btn' },
+  essay: { title: 'مقالي', sub: 'أسئلة شرح',       short: 'مقالي', cls: 'essay-btn' }
+};
+const TYPE_ORDER = ['mcq', 'tf', 'essay'];
+
+function qType(q){
+  const t = String(q && q.type || '').trim().toLowerCase();
+  if(t === 'mcq') return 'mcq';
+  if(t === 'tf' || t === 't/f' || t === 'truefalse') return 'tf';
+  if(t === 'essay') return 'essay';
+  return 'other';
+}
 
 const State = {
   lectures: loadLocalArray(KEYS.lectures),
@@ -627,6 +770,7 @@ let route = { page: 'home', sid: null, tab: 'theory' };
 const lid = (sid, side, num) => `${sid}-${side[0]}${num}`;
 const pc = (x, n) => n ? Math.round(x / n * 100) : 0;
 
+/* يحسب التقدّم والأخطاء لجميع أنواع الأسئلة مجتمعة */
 const lecStat = l => {
   const a = DataService.getAnswers();
   let c = 0, w = 0;
@@ -635,6 +779,21 @@ const lecStat = l => {
     else if(a[q.id] === false) w++;
   });
   return { n: l.questions.length, c, w };
+};
+
+/* يفرز الأسئلة حسب النوع لعرض أزرار مستقلة */
+const lecByType = l => {
+  const a = DataService.getAnswers();
+  const map = {};
+  TYPE_ORDER.forEach(t => { map[t] = { n: 0, c: 0, w: 0 }; });
+  l.questions.forEach(q => {
+    const t = qType(q);
+    if(!map[t]) return;
+    map[t].n++;
+    if(a[q.id] === true) map[t].c++;
+    else if(a[q.id] === false) map[t].w++;
+  });
+  return map;
 };
 
 function render(){
@@ -783,17 +942,19 @@ function subjectView(s){
   </div>` : '';
 
   const countText = esc(formatLecturesCount(lectures.length));
-  const headingHtml = bothSides
-    ? `<span class="small">${countText}</span>`
-    : `<div class="section-head"><span class="section-title">${SIDE[side]}</span><span class="small">· ${countText}</span></div>`;
+  const countPill = `<span class="meta-pill">${countText}</span>`;
+  const hasActions = wrongCount > 0 || hasAnyAns;
+  const titleLabel = bothSides ? 'عدد المحاضرات' : SIDE[side];
 
-  const metaBar = `<div class="meta-bar" id="controls-${esc(side)}">
-    ${headingHtml}
-    <div class="row">
-      ${wrongCount > 0 ? `<button type="button" class="sm danger" data-action="quiz-wrong" data-sid="${esc(s.id)}" data-side="${esc(side)}">اختبار أخطائي السابقة (${wrongCount})</button>` : ''}
-      ${hasAnyAns ? `<button type="button" class="sm" data-action="reset-sec" data-sid="${esc(s.id)}" data-side="${esc(side)}">تصفير الإجابات</button>` : ''}
-    </div>
-  </div>`;
+  const headingHtml = `<div class="section-head"><span class="section-title">${titleLabel}</span>${hasActions ? countPill : ''}</div>`;
+  const metaRightHtml = hasActions
+    ? `<div class="row">
+        ${wrongCount > 0 ? `<button type="button" class="sm danger" data-action="quiz-wrong" data-sid="${esc(s.id)}" data-side="${esc(side)}">اختبار أخطائي السابقة (${wrongCount})</button>` : ''}
+        ${hasAnyAns ? `<button type="button" class="sm" data-action="reset-sec" data-sid="${esc(s.id)}" data-side="${esc(side)}">تصفير الإجابات</button>` : ''}
+      </div>`
+    : countPill;
+
+  const metaBar = `<div class="card meta-bar" id="controls-${esc(side)}">${headingHtml}${metaRightHtml}</div>`;
 
   const listHtml = lectures.map(l => {
     const id = lid(s.id, side, l.num), x = lecStat(l);
@@ -804,6 +965,21 @@ function subjectView(s){
       </div>`;
     }
     const pr = pc(x.c, x.n), pw = pc(x.w, x.n);
+    const byType = lecByType(l);
+    const typeBtns = TYPE_ORDER.filter(t => byType[t].n > 0).map(t => {
+      const m = TYPE_META[t], st = byType[t];
+      const badge = st.c > 0 ? `${st.c}/${st.n}` : `${st.n}`;
+      return `<button type="button" class="${m.cls} lec-btn" data-action="start-quiz" data-sid="${esc(s.id)}" data-side="${esc(side)}" data-num="${esc(l.num)}" data-type="${t}">
+        <span class="lec-btn-text">
+          <span class="lec-btn-title">${m.title}</span>
+          <span class="lec-btn-sub">${m.sub}</span>
+        </span>
+        <span class="btn-count">${badge}</span>
+      </button>`;
+    }).join('');
+
+    const actionsHtml = typeBtns || `<button type="button" class="pri lec-btn" data-action="start-quiz" data-sid="${esc(s.id)}" data-side="${esc(side)}" data-num="${esc(l.num)}" data-type="all"><span class="lec-btn-title">اختبر نفسك</span><span class="btn-count">${x.n}</span></button>`;
+
     return `<div class="card lecture-item" id="lec-${esc(id)}">
       <div class="lec-main">
         <b>${esc(l.title)}</b>
@@ -814,7 +990,7 @@ function subjectView(s){
           <div class="bar red"><i style="width:${pw}%"></i></div>
         </div>
       </div>
-      <button type="button" class="pri lec-btn" data-action="start-quiz" data-sid="${esc(s.id)}" data-side="${esc(side)}" data-num="${esc(l.num)}">اختبر نفسك</button>
+      <div class="lec-actions">${actionsHtml}</div>
     </div>`;
   }).join('');
 
@@ -837,9 +1013,9 @@ $('#view').addEventListener('click', e => {
   } else if(act === 'reset-sec'){
     askReset(btn.dataset.sid, btn.dataset.side);
   } else if(act === 'start-quiz'){
-    startQuiz(btn.dataset.sid, btn.dataset.side, Number(btn.dataset.num));
+    startQuiz(btn.dataset.sid, btn.dataset.side, Number(btn.dataset.num), btn.dataset.type || 'all');
   } else if(act === 'quiz-wrong'){
-    startWrongQuiz(btn.dataset.sid, btn.dataset.side);
+    openWrongQuiz(btn.dataset.sid, btn.dataset.side);
   }
 });
 
@@ -863,35 +1039,91 @@ $('#resetConfirm').onclick = () => {
   render();
 };
 
-/* ============ 5) الاختبار التفاعلي ومراجعة الأخطاء ============ */
-let Q = { list: [], i: 0, wrong: [], total: 0, round: 1 };
+/* ============ 5) الاختبار التفاعلي المفصول حسب النوع ومراجعة الأخطاء ============ */
+let Q = { list: [], i: 0, wrong: [], total: 0, round: 1, type: 'mcq', mode: 'lecture' };
 
-function startQuiz(sid, side, num){
+function startQuiz(sid, side, num, type){
   const l = DataService.getLectures(sid, side).find(x => Number(x.num) === Number(num));
   $('#quiz').classList.add('open');
   history.pushState({ p: 'quiz', sid }, '');
-  if(!l || !l.questions.length){
-    $('#quizBox').innerHTML = `<h3>${esc(l ? l.title : 'محاضرة ' + num)}</h3><p style="margin:10px 0;color:var(--mu)">لم تُضف أسئلة لهذه المحاضرة بعد.</p><button type="button" class="pri" data-action="close-quiz">إغلاق</button>`;
+
+  const allQs = l ? l.questions : [];
+  const filtered = (type && type !== 'all') ? allQs.filter(q => qType(q) === type) : [...allQs];
+
+  if(!filtered.length){
+    const m = TYPE_META[type];
+    const heading = m ? `${l ? l.title + ' · ' : ''}${m.title}` : (l ? l.title : 'محاضرة ' + num);
+    $('#quizBox').innerHTML = `<h3 style="font-weight:600">${esc(heading)}</h3><p style="margin:10px 0;color:var(--mu)">لا توجد أسئلة من هذا النوع حالياً.</p><button type="button" class="pri" data-action="close-quiz">إغلاق</button>`;
     return;
   }
-  const prepared = [...l.questions];
-  Q = { list: prepared, i: 0, wrong: [], total: prepared.length, round: 1 };
+  Q = { list: filtered, i: 0, wrong: [], total: filtered.length, round: 1, type: type || 'all', mode: 'lecture' };
   showQ();
 }
 
-function startWrongQuiz(sid, side){
+function getWrongByType(sid, side){
   const ans = DataService.getAnswers();
   const lectures = DataService.getLectures(sid, side);
-  const wrongRaw = [];
-  lectures.forEach(l => l.questions.forEach(q => { if(ans[q.id] === false) wrongRaw.push(q); }));
+  const groups = { all: [] };
+  TYPE_ORDER.forEach(t => { groups[t] = []; });
+  lectures.forEach(l => l.questions.forEach(q => {
+    if(ans[q.id] === false){
+      groups.all.push(q);
+      const t = qType(q);
+      if(groups[t]) groups[t].push(q);
+    }
+  }));
+  return groups;
+}
+
+function openWrongQuiz(sid, side){
+  const groups = getWrongByType(sid, side);
   $('#quiz').classList.add('open');
   history.pushState({ p: 'quiz', sid }, '');
-  if(!wrongRaw.length){
-    $('#quizBox').innerHTML = `<h3>مراجعة الأخطاء</h3><p style="margin:10px 0;color:var(--mu)">لا توجد أخطاء مسجلة في هذا القسم حالياً.</p><button type="button" class="pri" data-action="close-quiz">إغلاق</button>`;
+
+  if(!groups.all.length){
+    $('#quizBox').innerHTML = `<h3 style="font-weight:600">مراجعة الأخطاء</h3><p style="margin:10px 0;color:var(--mu)">لا توجد أخطاء مسجلة في هذا القسم حالياً.</p><button type="button" class="pri" data-action="close-quiz">إغلاق</button>`;
     return;
   }
-  const prepared = [...wrongRaw];
-  Q = { list: prepared, i: 0, wrong: [], total: prepared.length, round: 1 };
+
+  const available = TYPE_ORDER.filter(t => groups[t].length > 0);
+  if(available.length === 1){
+    startWrongQuizByType(sid, side, available[0], groups);
+    return;
+  }
+  if(!available.length){
+    startWrongQuizByType(sid, side, 'all', groups);
+    return;
+  }
+
+  const choices = available.map(t => {
+    const m = TYPE_META[t];
+    return `<button type="button" class="${m.cls} lec-btn" data-action="start-wrong-type" data-sid="${esc(sid)}" data-side="${esc(side)}" data-type="${t}">
+      <span class="lec-btn-text">
+        <span class="lec-btn-title">${m.title}</span>
+        <span class="lec-btn-sub">${m.sub}</span>
+      </span>
+      <span class="btn-count">${groups[t].length}</span>
+    </button>`;
+  }).join('');
+
+  $('#quizBox').innerHTML = `
+    <div class="row" style="justify-content:space-between">
+      <h3 style="font-weight:600">مراجعة أخطائي السابقة</h3>
+      <button type="button" class="icon-btn" data-action="close-quiz" aria-label="إغلاق">${IC.x}</button>
+    </div>
+    <p class="small" style="margin-top:8px">اختر نوع الأسئلة التي تريد مراجعة أخطائها:</p>
+    <div class="type-choice-list">${choices}</div>
+  `;
+}
+
+function startWrongQuizByType(sid, side, type, cachedGroups){
+  const groups = cachedGroups || getWrongByType(sid, side);
+  const list = type === 'all' ? groups.all : (groups[type] || []);
+  if(!list.length){
+    $('#quizBox').innerHTML = `<h3 style="font-weight:600">مراجعة الأخطاء</h3><p style="margin:10px 0;color:var(--mu)">لا توجد أخطاء من هذا النوع حالياً.</p><button type="button" class="pri" data-action="close-quiz">إغلاق</button>`;
+    return;
+  }
+  Q = { list: [...list], i: 0, wrong: [], total: list.length, round: 1, type, mode: 'wrong' };
   showQ();
 }
 
@@ -901,16 +1133,23 @@ function closeQuiz(){
   if(history.state && history.state.p === 'quiz') history.back();
 }
 function head(){
-  return `<div class="row" style="justify-content:space-between"><span class="badge">${Q.round > 1 ? 'مراجعة الأخطاء' : 'سؤال'} ${Q.i + 1}/${Q.list.length}</span><button type="button" class="icon-btn" data-action="close-quiz" aria-label="إغلاق">${IC.x}</button></div>`;
+  const m = TYPE_META[Q.type];
+  const tLabel = m ? m.short : '';
+  let title = '';
+  if(Q.round > 1) title = tLabel ? `مراجعة أخطاء ${tLabel}` : 'مراجعة الأخطاء';
+  else if(Q.mode === 'wrong') title = tLabel ? `أخطاء ${tLabel}` : 'مراجعة الأخطاء';
+  else title = tLabel ? `${tLabel} · سؤال` : 'سؤال';
+
+  return `<div class="row" style="justify-content:space-between"><span class="badge">${title} <span dir="ltr">${Q.i + 1}/${Q.list.length}</span></span><button type="button" class="icon-btn" data-action="close-quiz" aria-label="إغلاق">${IC.x}</button></div>`;
 }
 
 function showQ(){
   if(Q.i >= Q.list.length) return endRound();
-  const q = Q.list[Q.i];
+  const q = Q.list[Q.i], t = qType(q);
   let b = head() + `<h3 class="question-text" style="margin:14px 0;font-weight:600;line-height:1.6">${esc(q.q)}</h3>`;
-  if(q.type === 'mcq' && Array.isArray(q.options)) b += q.options.map((o, n) => `<button type="button" class="opt" data-action="ans-mcq" data-idx="${n}">${esc(o)}</button>`).join('');
-  if(q.type === 'tf') b += `<button type="button" class="opt" data-action="ans-tf" data-val="true">صح</button><button type="button" class="opt" data-action="ans-tf" data-val="false">خطأ</button>`;
-  if(q.type === 'essay') b += `<button type="button" class="pri" id="showAns" data-action="show-essay" style="width:100%">إظهار الجواب النموذجي</button>`;
+  if(t === 'mcq' && Array.isArray(q.options)) b += q.options.map((o, n) => `<button type="button" class="opt" data-action="ans-mcq" data-idx="${n}">${esc(o)}</button>`).join('');
+  if(t === 'tf') b += `<button type="button" class="opt" data-action="ans-tf" data-val="true">صح</button><button type="button" class="opt" data-action="ans-tf" data-val="false">خطأ</button>`;
+  if(t === 'essay') b += `<button type="button" class="pri" id="showAns" data-action="show-essay" style="width:100%">إظهار الجواب النموذجي</button>`;
   $('#quizBox').innerHTML = b + '<div id="fb"></div>';
 }
 
@@ -920,10 +1159,10 @@ function record(ok){
   if(!ok) Q.wrong.push(q);
 }
 function answer(a){
-  const q = Q.list[Q.i], ok = a === q.answer;
+  const q = Q.list[Q.i], t = qType(q), ok = a === q.answer;
   document.querySelectorAll('.opt').forEach((el, n) => {
     el.disabled = true;
-    const v = q.type === 'mcq' ? n : (n === 0);
+    const v = t === 'mcq' ? n : (n === 0);
     if(v === q.answer) el.classList.add('right');
     else if(v === a) el.classList.add('wrong');
   });
@@ -938,15 +1177,17 @@ function showEssay(){
 }
 function selfEval(ok){ record(ok); Q.i++; showQ(); }
 function endRound(){
+  const m = TYPE_META[Q.type];
+  const tTag = m ? ` (${m.short})` : '';
   if(Q.wrong.length){
-    $('#quizBox').innerHTML = `<h3 style="font-weight:600">أخطأت في ${formatQuestions(Q.wrong.length)}</h3><p style="margin:10px 0;color:var(--mu)">لنعد طرح الأسئلة التي أخطأت بها لتثبيت المعلومة.</p>
+    $('#quizBox').innerHTML = `<h3 style="font-weight:600">أخطأت في ${formatQuestions(Q.wrong.length)}${tTag}</h3><p style="margin:10px 0;color:var(--mu)">لنعد طرح الأسئلة التي أخطأت بها لتثبيت المعلومة.</p>
     <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px">
       <button type="button" class="pri" style="width:100%" data-action="retry-wrong">إعادة الأسئلة الخاطئة</button>
       <button type="button" style="width:100%" data-action="close-quiz">إعادتها لاحقاً بعد مراجعة المادة</button>
     </div>`;
     return;
   }
-  $('#quizBox').innerHTML = `<h3 style="font-weight:600">أحسنت</h3><p style="margin:10px 0;color:var(--mu)">أنهيت الاختبار (${formatQuestions(Q.total)}) وأتقنت جميع الأسئلة${Q.round > 1 ? ' بعد المراجعة' : ''}.</p><button type="button" class="pri" style="width:100%" data-action="close-quiz">إغلاق</button>`;
+  $('#quizBox').innerHTML = `<h3 style="font-weight:600">أحسنت</h3><p style="margin:10px 0;color:var(--mu)">أنهيت الاختبار${tTag} (${formatQuestions(Q.total)}) وأتقنت جميع الأسئلة${Q.round > 1 ? ' بعد المراجعة' : ''}.</p><button type="button" class="pri" style="width:100%" data-action="close-quiz">إغلاق</button>`;
 }
 
 $('#quizBox').addEventListener('click', e => {
@@ -954,6 +1195,7 @@ $('#quizBox').addEventListener('click', e => {
   if(!btn) return;
   const act = btn.dataset.action;
   if(act === 'close-quiz') closeQuiz();
+  else if(act === 'start-wrong-type') startWrongQuizByType(btn.dataset.sid, btn.dataset.side, btn.dataset.type);
   else if(act === 'ans-mcq') answer(Number(btn.dataset.idx));
   else if(act === 'ans-tf') answer(btn.dataset.val === 'true');
   else if(act === 'show-essay') showEssay();
@@ -974,7 +1216,7 @@ function setTheme(t){
   document.documentElement.dataset.theme = t;
   $('#themeBtn').innerHTML = t === 'dark' ? IC.moon : IC.sun;
   const mc = document.querySelector('meta[name="theme-color"]');
-  if(mc) mc.setAttribute('content', t === 'dark' ? '#0a1628' : '#f3f7fb');
+  if(mc) mc.setAttribute('content', t === 'dark' ? '#0a1628' : '#eaf1f7');
   lsSetRaw(KEYS.theme, t);
 }
 $('#themeBtn').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
