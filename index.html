@@ -956,46 +956,20 @@ document.addEventListener('touchmove', (e) => {
   }
 }, { passive: false });
 
-/* ============ حفظ واستعادة المكان عند عمل Refresh ============ */
+/* ============ حفظ واستعادة المكان عند عمل Refresh فقط (بدون تغيير الرابط) ============ */
 if('scrollRestoration' in history){
   history.scrollRestoration = 'manual';
 }
 
-function buildHash(r){
-  if(r && r.page === 'subject' && r.sid){
-    const tab = r.tab === 'practical' ? 'practical' : 'theory';
-    return `#subject=${encodeURIComponent(r.sid)}&tab=${encodeURIComponent(tab)}`;
-  }
-  return '';
+function safeReplaceState(state){
+  try{ history.replaceState(state, ''); }catch(_){}
 }
 
-function parseHash(){
-  const raw = (location.hash || '').replace(/^#/, '');
-  if(!raw) return null;
-  const params = new URLSearchParams(raw);
-  const sid = params.get('subject');
-  if(!sid || !SUBJECTS.some(s => s.id === sid)) return null;
-  const tab = params.get('tab') === 'practical' ? 'practical' : 'theory';
-  return { page: 'subject', sid, tab };
-}
-
-function urlForRoute(r){
-  return location.pathname + location.search + buildHash(r);
-}
-
-function safeReplaceState(state, r){
-  try{ history.replaceState(state, '', urlForRoute(r)); }
-  catch(e){ try{ history.replaceState(state, ''); }catch(_){} }
-}
-
-function safePushState(state, r){
-  try{ history.pushState(state, '', urlForRoute(r)); }
-  catch(e){ try{ history.pushState(state, ''); }catch(_){} }
+function safePushState(state){
+  try{ history.pushState(state, ''); }catch(_){}
 }
 
 function restoreInitialRoute(){
-  const fromHash = parseHash();
-  if(fromHash) return fromHash;
   const fromSession = ssGet(KEYS.route, null);
   if(fromSession && fromSession.page === 'subject' && SUBJECTS.some(s => s.id === fromSession.sid)){
     return {
@@ -1105,8 +1079,8 @@ let historyReady = false, lastBackTime = 0, rearmTimer = null;
 function ensureHistoryGuard(){
   if(historyReady) return;
   historyReady = true;
-  safeReplaceState({ p: 'guard' }, { page: 'home', sid: null, tab: 'theory' });
-  safePushState({ p: 'home' }, { page: 'home', sid: null, tab: 'theory' });
+  safeReplaceState({ p: 'guard' });
+  safePushState({ p: 'home' });
 }
 document.addEventListener('pointerdown', ensureHistoryGuard, { once: true, capture: true });
 
@@ -1116,17 +1090,16 @@ function initHistory(){
   const st = history.state;
   if(st && (st.p === 'home' || st.p === 'subject' || st.p === 'quiz')){
     if(st.p === 'home' && route.page === 'home'){
-      safeReplaceState({ p: 'home' }, route);
+      safeReplaceState({ p: 'home' });
     } else if(st.p === 'subject' && route.page === 'subject'){
-      safeReplaceState({ p: 'subject', sid: route.sid, tab: route.tab }, route);
+      safeReplaceState({ p: 'subject', sid: route.sid, tab: route.tab });
     }
     return;
   }
-  const homeRoute = { page: 'home', sid: null, tab: 'theory' };
-  safeReplaceState({ p: 'guard' }, homeRoute);
-  safePushState({ p: 'home' }, homeRoute);
+  safeReplaceState({ p: 'guard' });
+  safePushState({ p: 'home' });
   if(route.page === 'subject'){
-    safePushState({ p: 'subject', sid: route.sid, tab: route.tab }, route);
+    safePushState({ p: 'subject', sid: route.sid, tab: route.tab });
   }
 }
 
@@ -1134,7 +1107,7 @@ function openSubject(id){
   clearTimeout(rearmTimer);
   ensureHistoryGuard();
   if(history.state && history.state.p === 'guard'){
-    safePushState({ p: 'home' }, { page: 'home', sid: null, tab: 'theory' });
+    safePushState({ p: 'home' });
   }
   scrollRestored = true;
   quizRestoreDone = true;
@@ -1143,7 +1116,7 @@ function openSubject(id){
   ssSet(KEYS.scroll, 0);
   ssRemove(KEYS.quiz);
   saveRoute();
-  safePushState({ p: 'subject', sid: id, tab: 'theory' }, route);
+  safePushState({ p: 'subject', sid: id, tab: 'theory' });
   render();
   window.scrollTo(0, 0);
 }
@@ -1153,7 +1126,7 @@ window.addEventListener('popstate', (e) => {
     pendingReset = null;
     $('#resetModal').classList.remove('open');
     syncScrollLock();
-    safePushState({ p: route.page, sid: route.sid, tab: route.tab }, route);
+    safePushState({ p: route.page, sid: route.sid, tab: route.tab });
     return;
   }
 
@@ -1194,7 +1167,7 @@ window.addEventListener('popstate', (e) => {
   clearTimeout(rearmTimer);
   rearmTimer = setTimeout(() => {
     if(history.state && history.state.p === 'guard'){
-      safePushState({ p: 'home' }, { page: 'home', sid: null, tab: 'theory' });
+      safePushState({ p: 'home' });
     }
   }, 2500);
 });
@@ -1232,7 +1205,7 @@ function subjectView(s){
     route.tab = side;
     saveRoute();
     if(history.state && history.state.p === 'subject'){
-      safeReplaceState({ p: 'subject', sid: route.sid, tab: side }, route);
+      safeReplaceState({ p: 'subject', sid: route.sid, tab: side });
     }
   }
 
@@ -1317,7 +1290,7 @@ function setTab(t){
   route.tab = t;
   saveRoute();
   if(history.state && history.state.p === 'subject'){
-    safeReplaceState({ p: 'subject', sid: route.sid, tab: t }, route);
+    safeReplaceState({ p: 'subject', sid: route.sid, tab: t });
   }
   render();
 }
@@ -1391,7 +1364,7 @@ function saveActiveQuiz(){
 function openQuizModal(sid){
   if(!$('#quiz').classList.contains('open')){
     $('#quiz').classList.add('open');
-    safePushState({ p: 'quiz', sid }, route);
+    safePushState({ p: 'quiz', sid });
     syncScrollLock();
   }
 }
@@ -1647,7 +1620,7 @@ function restoreQuizState(){
   const hasQuizHist = Boolean(history.state && history.state.p === 'quiz');
   const ensureQuizOpen = () => {
     $('#quiz').classList.add('open');
-    if(!hasQuizHist) safePushState({ p: 'quiz', sid: saved.sid }, route);
+    if(!hasQuizHist) safePushState({ p: 'quiz', sid: saved.sid });
     syncScrollLock(savedScrollY);
   };
 
@@ -1705,8 +1678,8 @@ function tryRestoreDynamicState(){
       return;
     }
     if(history.state && history.state.p === 'quiz'){
-      if(route.page === 'subject') safeReplaceState({ p: 'subject', sid: route.sid, tab: route.tab }, route);
-      else safeReplaceState({ p: 'home' }, route);
+      if(route.page === 'subject') safeReplaceState({ p: 'subject', sid: route.sid, tab: route.tab });
+      else safeReplaceState({ p: 'home' });
     }
   }
 
@@ -1743,7 +1716,7 @@ $('#backBtn').onclick = () => {
     ssRemove(KEYS.quiz);
     route = { page: 'home', sid: null, tab: 'theory' };
     saveRoute();
-    safeReplaceState({ p: 'home' }, route);
+    safeReplaceState({ p: 'home' });
     render();
   }
 };
