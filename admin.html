@@ -11,6 +11,9 @@
 <meta name="theme-color" content="#0a1628">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
@@ -31,30 +34,29 @@
 :root{--bg:#0a1628;--card:#122340;--card2:#1a3052;--tx:#e8f1fa;--mu:#8fa6c2;--ac:#22c3d6;--ok:#2ecc8f;--bad:#ef5b6b;--bd:#244067}
 [data-theme=light]{--bg:#eef5fb;--card:#fff;--card2:#e3eef8;--tx:#0e2238;--mu:#587290;--ac:#0b8fa3;--ok:#13a56b;--bad:#d63b4c;--bd:#c9dbec}
 *{box-sizing:border-box;margin:0}
-body{font-family:Tahoma,"Segoe UI",sans-serif;background:var(--bg);color:var(--tx);min-height:100vh;line-height:1.7}
+body{font-family:"Readex Pro",system-ui,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--tx);min-height:100vh;line-height:1.65}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;border-radius:10px;padding:8px 14px;background:var(--card2);display:inline-flex;align-items:center;gap:6px;justify-content:center}
 button.pri{background:var(--ac);color:#04202a;font-weight:700}
 button.danger{background:var(--bad);color:#fff}
 button:disabled{opacity:.6;cursor:not-allowed}
 header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:5}
-header h1{font-size:1.05rem}
+header h1{font-size:1.05rem;font-weight:600}
 main{max-width:900px;margin:auto;padding:16px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:16px;margin-bottom:14px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .col{display:grid;gap:10px;grid-template-columns:1fr}
-@media(min-width:640px){.col.c2{grid-template-columns:1fr 1fr}.col.c4{grid-template-columns:repeat(4,1fr)}.col.c3{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:640px){.col.c2{grid-template-columns:1fr 1fr}.col.c3{grid-template-columns:repeat(3,1fr)}.col.c4{grid-template-columns:repeat(4,1fr)}}
 label{display:block;font-size:.88rem;margin:8px 0 4px;color:var(--mu)}
 input,select,textarea{background:var(--card2);border:1px solid var(--bd);border-radius:10px;padding:9px 12px;width:100%}
 textarea{min-height:80px;resize:vertical}
-.tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}.tabs button{flex:1;min-width:120px;padding:10px;font-size:.9rem}.tabs .on{background:var(--ac);color:#04202a;font-weight:700}
-.badge{display:inline-block;padding:2px 10px;border-radius:20px;background:var(--card2);color:var(--ac);font-size:.8rem}
+.tabs{display:flex;gap:6px;margin-bottom:14px}.tabs button{flex:1;padding:10px;font-size:.9rem}.tabs .on{background:var(--ac);color:#04202a;font-weight:700}
+.badge{display:inline-block;padding:2px 10px;border-radius:20px;background:var(--card2);color:var(--ac);font-size:.8rem;font-weight:500}
 .small{font-size:.85rem;color:var(--mu)}
 .opt-row{display:flex;gap:8px;align-items:center;margin:6px 0}.opt-row input[type=radio]{width:auto;accent-color:var(--ac)}
 .radio-line{display:flex;gap:18px}.radio-line label{display:flex;gap:6px;align-items:center;margin:0;color:var(--tx)}.radio-line input{width:auto;accent-color:var(--ac)}
 .hide{display:none!important}
 .err{color:var(--bad);min-height:1.5em;margin-top:6px}
-.ok-msg{color:var(--ok);margin-top:8px;font-size:.9rem}
 .ans{margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--card2);border-right:4px solid var(--ok);font-size:.92rem}
 #auth{max-width:420px;margin:8vh auto;padding:16px}
 .modal-bg{position:fixed;inset:0;background:rgba(3,10,20,.8);display:none;align-items:center;justify-content:center;padding:12px;z-index:20}
@@ -69,7 +71,7 @@ textarea{min-height:80px;resize:vertical}
 
 <div id="auth" class="hide">
   <div class="card">
-    <h2 style="text-align:center">لوحة تحكم المدير</h2>
+    <h2 style="text-align:center;font-weight:600">لوحة تحكم المدير</h2>
     <p class="small" style="text-align:center">منصة التقانة الأحيائية</p>
     <label for="inUser">المعرف (Username)</label><input id="inUser" dir="ltr" autocapitalize="none" autocomplete="off" placeholder="admin">
     <label for="inPass">كلمة السر</label><input id="inPass" type="password" dir="ltr">
@@ -87,8 +89,6 @@ textarea{min-height:80px;resize:vertical}
     <div class="tabs">
       <button type="button" id="tab-lectures" class="on" data-tab="lectures">إدارة المحاضرات</button>
       <button type="button" id="tab-questions" data-tab="questions">إدارة الأسئلة</button>
-      <button type="button" id="tab-exams" data-tab="exams">مواعيد الامتحانات</button>
-      <button type="button" id="tab-students" data-tab="students">إدارة الطلاب</button>
     </div>
 
     <!-- ===== 1) إدارة المحاضرات ===== -->
@@ -110,10 +110,7 @@ textarea{min-height:80px;resize:vertical}
           <div><label for="flSubject">المادة</label><select id="flSubject"></select></div>
           <div><label for="flSide">القسم</label><select id="flSide"><option value="">الكل</option><option value="theory">النظري</option><option value="practical">العملي</option></select></div>
         </div>
-        <div class="row" style="margin-top:10px">
-          <span class="badge" id="lCount"></span>
-          <span class="badge hide" id="lShare"></span>
-        </div>
+        <p style="margin-top:10px"><span class="badge" id="lCount"></span></p>
       </div>
       <div id="lList"></div>
     </section>
@@ -126,7 +123,7 @@ textarea{min-height:80px;resize:vertical}
           <div><label for="qSubject">المادة</label><select id="qSubject"></select></div>
           <div><label for="qSide">القسم</label><select id="qSide"><option value="theory">الجانب النظري</option><option value="practical">الجانب العملي</option></select></div>
           <div><label for="qLecture">المحاضرة</label><select id="qLecture"></select></div>
-          <div><label for="qType">نوع السؤال</label><select id="qType"><option value="mcq">اختيار من متعدد</option><option value="tf">صح أو خطأ</option><option value="essay">مقالي / كتابي قصير</option></select></div>
+          <div><label for="qType">نوع السؤال</label><select id="qType"><option value="mcq">اختيار من متعدد</option><option value="tf">صح أو خطأ</option></select></div>
         </div>
         <label for="qText">نص السؤال</label><textarea id="qText"></textarea>
         <div id="f-mcq"><label>الخيارات (حدد الإجابة الصحيحة)</label>
@@ -135,8 +132,7 @@ textarea{min-height:80px;resize:vertical}
           <div class="opt-row"><input type="radio" name="mcqAns" value="2"><input class="mcq-opt" placeholder="الخيار 3"></div>
           <div class="opt-row"><input type="radio" name="mcqAns" value="3"><input class="mcq-opt" placeholder="الخيار 4"></div></div>
         <div id="f-tf" class="hide"><label>الإجابة الصحيحة</label><div class="radio-line"><label><input type="radio" name="tfAns" value="true">صح</label><label><input type="radio" name="tfAns" value="false">خطأ</label></div></div>
-        <div id="f-essay" class="hide"><label for="essayAns">الجواب النموذجي</label><textarea id="essayAns"></textarea></div>
-        <label for="qExp" id="expLabel">سطر التفسير (اختياري)</label><input id="qExp">
+        <label for="qExp">سطر التفسير (اختياري)</label><input id="qExp">
         <div class="err" id="qErr"></div>
         <div class="row"><button class="pri" id="qSave" type="button"></button><button id="qCancel" type="button" class="hide">إلغاء التعديل</button></div>
       </form>
@@ -151,58 +147,11 @@ textarea{min-height:80px;resize:vertical}
       </div>
       <div id="qList"></div>
     </section>
-
-    <!-- ===== 3) مواعيد الامتحانات ===== -->
-    <section id="pane-exams" class="hide">
-      <form class="card" id="eForm" onsubmit="return false">
-        <b id="eFormTitle">نشر موعد امتحان</b>
-        <div class="col c4">
-          <div><label for="eSubject">المادة</label><select id="eSubject"></select></div>
-          <div><label for="eSide">القسم</label><select id="eSide"><option value="theory">نظري</option><option value="practical">عملي</option></select></div>
-          <div><label for="eKind">نوع الامتحان</label><select id="eKind"><option value="monthly">شهري</option><option value="final">فاينل</option></select></div>
-          <div><label for="eDate">التاريخ</label><input type="date" id="eDate"></div>
-        </div>
-        <div class="err" id="eErr"></div>
-        <div class="row"><button class="pri" id="eSave" type="button"></button><button id="eCancel" type="button" class="hide">إلغاء التعديل</button></div>
-      </form>
-      <div id="eList"></div>
-    </section>
-
-    <!-- ===== 4) إدارة الطلاب ===== -->
-    <section id="pane-students" class="hide">
-      <div class="card">
-        <b>البحث وإدارة حسابات الطلاب</b>
-        <p class="small" style="margin-top:4px">يمكنك تصفير تقدّم أي طالب أو نقل إجاباته من حسابه القديم إلى حسابه الجديد بضغطة زر.</p>
-        <label for="sSearch">ابحث بالاسم أو المعرّف (Username)</label>
-        <input id="sSearch" placeholder="اكتب اسم الطالب أو المعرّف..." autocomplete="off">
-        <div class="row" style="margin-top:10px;justify-content:space-between">
-          <span class="badge" id="sCount">عدد الطلاب: 0</span>
-          <button type="button" id="refreshStudentsBtn">تحديث القائمة</button>
-        </div>
-        <div id="sMsg" class="ok-msg hide"></div>
-      </div>
-      <div id="sList"></div>
-    </section>
   </main>
 </div>
 
-<!-- نافذة تأكيد الحذف أو التصفير -->
+<!-- نافذة تأكيد الحذف -->
 <div id="modal" class="modal-bg"><div class="card" style="max-width:400px;width:100%;margin:0"><p id="modalText"></p><div class="row" style="margin-top:14px"><button class="danger" id="modalOk">تأكيد</button><button id="modalNo">إلغاء</button></div></div></div>
-
-<!-- نافذة نقل التقدّم لحساب جديد -->
-<div id="transferModal" class="modal-bg">
-  <div class="card" style="max-width:420px;width:100%;margin:0">
-    <b>نقل التقدّم إلى حساب جديد</b>
-    <p id="transferInfo" class="small" style="margin-top:6px"></p>
-    <label for="transferTarget">اختر الحساب الجديد للطالب:</label>
-    <select id="transferTarget"></select>
-    <div class="err" id="transferErr"></div>
-    <div class="row" style="margin-top:14px">
-      <button class="pri" id="transferOk" style="flex:1">نقل الإجابات وحذف القديم</button>
-      <button id="transferNo" style="flex:1">إلغاء</button>
-    </div>
-  </div>
-</div>
 
 <script>
 /* ===== 1) تهيئة Firebase بنسخة مستقلة للإدارة ===== */
@@ -222,7 +171,7 @@ const ADMIN_EMAIL = 'admin@colege100.app';
 const toAdminEmail = u => u.includes('@') ? u.toLowerCase() : (u.toLowerCase() + '@colege100.app');
 
 /* ===== تخزين مؤقت في الذاكرة لتقليل استهلاك Firestore ===== */
-const Cache = { lectures: [], questions: [], exams: [] };
+const Cache = { lectures: [], questions: [] };
 
 async function commitBatchedOps(ops){
   for(let i = 0; i < ops.length; i += 450){
@@ -250,14 +199,12 @@ const AdminAPI = {
   signOut(){ return auth.signOut(); },
 
   async refreshAll(){
-    const [lSnap, qSnap, eSnap] = await Promise.all([
+    const [lSnap, qSnap] = await Promise.all([
       db.collection('lectures').get(),
-      db.collection('questions').get(),
-      db.collection('exam_schedules').get()
+      db.collection('questions').get()
     ]);
     Cache.lectures = lSnap.docs.map(d => ({ id: d.id, ...d.data() }));
     Cache.questions = qSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-    Cache.exams = eSnap.docs.map(d => ({ id: d.id, ...d.data() }));
   },
 
   async saveLecture(l, oldLec){
@@ -324,87 +271,21 @@ const AdminAPI = {
   async deleteQuestion(id){
     await db.collection('questions').doc(id).delete();
     Cache.questions = Cache.questions.filter(x => x.id !== id);
-  },
-
-  async saveExam(e){
-    const payload = { subjectId: e.subjectId, side: e.side, kind: e.kind, date: e.date };
-    await db.collection('exam_schedules').doc(e.id).set(payload);
-    const idx = Cache.exams.findIndex(x => x.id === e.id);
-    if(idx >= 0) Cache.exams[idx] = { id: e.id, ...payload };
-    else Cache.exams.push({ id: e.id, ...payload });
-    return e;
-  },
-  async deleteExam(id){
-    await db.collection('exam_schedules').doc(id).delete();
-    Cache.exams = Cache.exams.filter(x => x.id !== id);
-  },
-
-  async listStudents(){
-    const [uSnap, aSnap] = await Promise.all([
-      db.collection('users').get(),
-      db.collection('user_answers').get()
-    ]);
-    const ansMap = {};
-    aSnap.docs.forEach(d => { ansMap[d.id] = d.data() || {}; });
-    return uSnap.docs.map(d => {
-      const data = d.data() || {};
-      const ans = ansMap[d.id] || {};
-      const sec = data.createdAt && data.createdAt.seconds ? data.createdAt.seconds : 0;
-      return {
-        uid: d.id,
-        name: data.name || 'بدون اسم',
-        username: data.username || '',
-        createdAtSec: sec,
-        dateStr: sec ? new Date(sec * 1000).toLocaleDateString('ar-IQ') : '—',
-        answeredCount: Object.keys(ans).length
-      };
-    }).sort((a, b) => b.createdAtSec - a.createdAtSec);
-  },
-  async resetStudentProgress(uid){
-    await db.collection('user_answers').doc(uid).delete();
-  },
-  async transferStudentProgress(fromUid, toUid){
-    const [oldDoc, newDoc] = await Promise.all([
-      db.collection('user_answers').doc(fromUid).get(),
-      db.collection('user_answers').doc(toUid).get()
-    ]);
-    const oldData = oldDoc.exists ? (oldDoc.data() || {}) : {};
-    const newData = newDoc.exists ? (newDoc.data() || {}) : {};
-    const merged = { ...newData };
-    Object.keys(oldData).forEach(qid => {
-      if(!(qid in merged)) merged[qid] = oldData[qid];
-      else merged[qid] = merged[qid] === true || oldData[qid] === true;
-    });
-
-    const batch = db.batch();
-    if(Object.keys(merged).length){
-      batch.set(db.collection('user_answers').doc(toUid), merged);
-    }
-    batch.delete(db.collection('user_answers').doc(fromUid));
-    batch.delete(db.collection('users').doc(fromUid));
-    await batch.commit();
-  },
-  async deleteStudentRecord(uid){
-    const batch = db.batch();
-    batch.delete(db.collection('user_answers').doc(uid));
-    batch.delete(db.collection('users').doc(uid));
-    await batch.commit();
   }
 };
 
 /* ===== ثوابت وأدوات ===== */
 const SUBJECTS=[['virology','فايروسات'],['physiology','فسلجة حيوان'],['molecular','البايلوجي الجزيئي'],['bacteria','بكتيريا مرضية'],['parasitology','طفيليات طبية'],['fermentation','تقنيات التخمر']];
-const SIDE={theory:'الجانب النظري',practical:'الجانب العملي'}, KIND={monthly:'شهري',final:'فاينل'}, TYPE={mcq:'اختيار من متعدد',tf:'صح أو خطأ',essay:'مقالي'};
+const SIDE={theory:'الجانب النظري',practical:'الجانب العملي'}, TYPE={mcq:'اختيار من متعدد',tf:'صح أو خطأ'};
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const subj=id=>(SUBJECTS.find(s=>s[0]===id)||[,id])[1];
 const svg=d=>`<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const IC={edit:svg('<path d="M4 20h4L19 9l-4-4L4 16z"/>'),trash:svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),plus:svg('<path d="M12 5v14M5 12h14"/>'),
   out:svg('<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>'),moon:svg('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
-  sun:svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>'),save:svg('<path d="M5 12l5 5 9-10"/>'),
-  reset:svg('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'),swap:svg('<path d="M7 10l5-5 5 5M17 14l-5 5-5-5"/>')};
+  sun:svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>'),save:svg('<path d="M5 12l5 5 9-10"/>')};
 const opts=(arr,all)=>(all?'<option value="">الكل</option>':'')+arr.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');
-let editL=null, editQ=null, editE=null, pendingAction=null, cachedStudents=[], transferFromUid=null;
+let editL=null, editQ=null, pendingAction=null;
 
 /* ===== الدخول والثيم ===== */
 $('#loginBtn').onclick=async()=>{
@@ -421,9 +302,8 @@ function setTheme(t){ document.documentElement.dataset.theme=t; $('#themeBtn').i
 $('#themeBtn').onclick=()=>setTheme(document.documentElement.dataset.theme=='dark'?'light':'dark');
 
 function showTab(t){
-  ['lectures','questions','exams','students'].forEach(x=>{ $('#pane-'+x).classList.toggle('hide',x!==t); $('#tab-'+x).classList.toggle('on',x===t); });
+  ['lectures','questions'].forEach(x=>{ $('#pane-'+x).classList.toggle('hide',x!==t); $('#tab-'+x).classList.toggle('on',x===t); });
   if(t==='questions'){ syncQLectures(); syncFLectures(); renderQuestions(); }
-  if(t==='students'){ renderStudents(); }
 }
 $('.tabs').addEventListener('click', e => {
   const btn = e.target.closest('[data-tab]');
@@ -478,15 +358,6 @@ function renderLectures(){
     .sort((a,b)=>a.subjectId.localeCompare(b.subjectId)||a.side.localeCompare(b.side)||Number(a.num)-Number(b.num));
 
   $('#lCount').textContent='عدد المحاضرات: '+list.length;
-  const shareEl=$('#lShare');
-  if(s && sd && list.length){
-    const pct=(100/list.length);
-    shareEl.textContent='حصة كل محاضرة: '+(Number.isInteger(pct)?pct:pct.toFixed(1))+'%';
-    shareEl.classList.remove('hide');
-  } else {
-    shareEl.classList.add('hide');
-  }
-
   $('#lList').innerHTML=list.length?list.map(l=>{
     const qCnt=Cache.questions.filter(q=>(q.lectureId&&q.lectureId===l.id)||(!q.lectureId&&q.subjectId===l.subjectId&&q.side===l.side&&Number(q.lectureNum)===Number(l.num))).length;
     return `<div class="card" id="lec-admin-${esc(l.id)}">
@@ -551,11 +422,15 @@ function syncFLectures(){
   }).join('');
 }
 
-function syncType(){ const t=$('#qType').value; ['mcq','tf','essay'].forEach(x=>$('#f-'+x).classList.toggle('hide',x!==t));
-  $('#expLabel').textContent=t=='essay'?'ملاحظة / تفسير (اختياري)':'سطر التفسير (اختياري)'; }
-function resetQForm(){ editQ=null; $('#qText').value='';$('#essayAns').value='';$('#qExp').value='';$('#qErr').textContent='';
+function syncType(){
+  const t=$('#qType').value;
+  ['mcq','tf'].forEach(x=>$('#f-'+x).classList.toggle('hide',x!==t));
+}
+function resetQForm(){
+  editQ=null; $('#qText').value=''; $('#qExp').value=''; $('#qErr').textContent='';
   $$('.mcq-opt').forEach(i=>i.value=''); $$('#qForm input[type=radio]').forEach(r=>r.checked=false);
-  $('#qFormTitle').textContent='إضافة سؤال جديد'; $('#qSave').innerHTML=IC.plus+'حفظ السؤال'; $('#qCancel').classList.add('hide'); syncType(); syncQLectures(); }
+  $('#qFormTitle').textContent='إضافة سؤال جديد'; $('#qSave').innerHTML=IC.plus+'حفظ السؤال'; $('#qCancel').classList.add('hide'); syncType(); syncQLectures();
+}
 $('#qType').onchange=syncType; $('#qCancel').onclick=resetQForm;
 $('#qSubject').onchange=()=>syncQLectures(); $('#qSide').onchange=()=>syncQLectures();
 
@@ -570,7 +445,6 @@ $('#qSave').onclick=async()=>{
   if(type==='mcq'){ item.options=$$('.mcq-opt').map(i=>i.value.trim()); const r=document.querySelector('[name=mcqAns]:checked');
     if(item.options.some(o=>!o)) return err('اكتب الخيارات الأربعة'); if(!r) return err('حدد الإجابة الصحيحة'); item.answer=+r.value; }
   if(type==='tf'){ const r=document.querySelector('[name=tfAns]:checked'); if(!r) return err('حدد صح أو خطأ'); item.answer=r.value==='true'; }
-  if(type==='essay'){ item.answer=$('#essayAns').value.trim(); if(!item.answer) return err('اكتب الجواب النموذجي'); }
 
   const btn=$('#qSave'); btn.disabled=true;
   try{
@@ -598,25 +472,26 @@ function renderQuestions(){
 
   $('#qCount').textContent='عدد الأسئلة: '+list.length;
   $('#qList').innerHTML=list.length?list.map(x=>{
-    const ans=x.type==='mcq'?esc(x.options[x.answer]):x.type==='tf'?(x.answer?'صح':'خطأ'):esc(x.answer);
+    const isSupported = Boolean(TYPE[x.type]);
+    const typeLabel = TYPE[x.type] || (x.type === 'essay' ? 'قديم (مقالي)' : esc(x.type || 'غير معروف'));
+    const ans = x.type==='mcq' ? esc((x.options && x.options[x.answer]) ?? '') : x.type==='tf' ? (x.answer?'صح':'خطأ') : esc(x.answer);
     const lecObj=Cache.lectures.find(m=>(x.lectureId&&m.id===x.lectureId)||(!x.lectureId&&m.subjectId===x.subjectId&&m.side===x.side&&Number(m.num)===Number(x.lectureNum)));
     const lecName=lecObj?esc(lecObj.title):('محاضرة '+x.lectureNum);
-    return `<div class="card question-card" id="q-${esc(x.id)}"><div class="row"><span class="badge">${TYPE[x.type]}</span><span class="small">${subj(x.subjectId)} - ${SIDE[x.side]} - ${lecName}</span></div>
+    return `<div class="card question-card" id="q-${esc(x.id)}"><div class="row"><span class="badge">${typeLabel}</span><span class="small">${subj(x.subjectId)} - ${SIDE[x.side]} - ${lecName}</span></div>
     <p style="margin-top:8px">${esc(x.q)}</p><div class="ans">الجواب: ${ans}</div>
-    <div class="row" style="margin-top:10px"><button type="button" data-action="edit-q" data-id="${esc(x.id)}">${IC.edit}تعديل</button><button type="button" class="danger" data-action="del-q" data-id="${esc(x.id)}">${IC.trash}حذف</button></div></div>`}).join('')
+    <div class="row" style="margin-top:10px">${isSupported?`<button type="button" data-action="edit-q" data-id="${esc(x.id)}">${IC.edit}تعديل</button>`:''}<button type="button" class="danger" data-action="del-q" data-id="${esc(x.id)}">${IC.trash}حذف</button></div></div>`}).join('')
     :'<div class="card small">لا توجد أسئلة مطابقة.</div>';
 }
 
 function editQuestion(id){
   const x=Cache.questions.find(q=>q.id===id);
-  if(!x) return;
+  if(!x || !TYPE[x.type]) return;
   resetQForm(); editQ=id;
   $('#qSubject').value=x.subjectId;$('#qSide').value=x.side;
   syncQLectures(x.lectureId||x.lectureNum);
   $('#qType').value=x.type;$('#qText').value=x.q;$('#qExp').value=x.exp||'';
   if(x.type==='mcq'){ $$('.mcq-opt').forEach((i,n)=>i.value=x.options[n]); document.querySelector(`[name=mcqAns][value="${x.answer}"]`).checked=true; }
   if(x.type==='tf') document.querySelector(`[name=tfAns][value="${x.answer}"]`).checked=true;
-  if(x.type==='essay') $('#essayAns').value=x.answer;
   syncType(); $('#qFormTitle').textContent='تعديل السؤال'; $('#qSave').innerHTML=IC.save+'حفظ التعديل'; $('#qCancel').classList.remove('hide'); scrollTo({top:0,behavior:'smooth'});
 }
 
@@ -627,141 +502,20 @@ $('#qList').addEventListener('click', e => {
   else if(btn.dataset.action === 'del-q') askAction('q', btn.dataset.id);
 });
 
-/* ===== 3) مواعيد الامتحانات ===== */
-function resetEForm(){ editE=null; $('#eDate').value=''; $('#eErr').textContent=''; $('#eFormTitle').textContent='نشر موعد امتحان';
-  $('#eSave').innerHTML=IC.plus+'نشر الموعد'; $('#eCancel').classList.add('hide'); }
-$('#eCancel').onclick=resetEForm;
-$('#eSave').onclick=async()=>{
-  const subjectId=$('#eSubject').value, side=$('#eSide').value, kind=$('#eKind').value, date=$('#eDate').value;
-  if(!date) return $('#eErr').textContent='اختر تاريخ الامتحان';
-  const dup=Cache.exams.find(x=>x.subjectId===subjectId && x.side===side && x.kind===kind && x.date===date && x.id!==editE);
-  if(dup) return $('#eErr').textContent='هذا الموعد منشور مسبقاً لنفس المادة والقسم';
-
-  const btn=$('#eSave'); btn.disabled=true;
-  try{
-    await AdminAPI.saveExam({id:editE||'ex-'+Date.now().toString(36),subjectId,side,kind,date});
-    resetEForm(); renderExams();
-  }catch(e){ $('#eErr').textContent='فشل نشر الموعد: '+e.message; }
-  finally{ btn.disabled=false; }
-};
-function renderExams(){
-  const todayStr=new Date().toISOString().slice(0,10);
-  const list=[...Cache.exams].sort((a,b)=>a.date.localeCompare(b.date));
-  $('#eList').innerHTML=list.length?list.map(e=>{
-    const isPast=e.date<todayStr;
-    return `<div class="card exam-card" id="e-${esc(e.id)}"><b>${subj(e.subjectId)}</b>
-      <div class="row" style="margin-top:6px"><span class="badge">امتحان ${KIND[e.kind]} ${e.side=='theory'?'نظري':'عملي'}</span><span class="small" dir="ltr">${esc(e.date)}</span>${isPast?'<span class="badge" style="color:var(--bad)">منتهي</span>':''}</div>
-      <div class="row" style="margin-top:10px"><button type="button" data-action="edit-e" data-id="${esc(e.id)}">${IC.edit}تعديل</button><button type="button" class="danger" data-action="del-e" data-id="${esc(e.id)}">${IC.trash}حذف / إخفاء</button></div></div>`;
-  }).join('')
-    :'<div class="card small">لا توجد مواعيد منشورة، ولن يظهر أي موعد في الصفحة الرئيسية.</div>';
-}
-function editExam(id){ const e=Cache.exams.find(x=>x.id===id); if(!e) return; resetEForm(); editE=id;
-  $('#eSubject').value=e.subjectId;$('#eSide').value=e.side;$('#eKind').value=e.kind;$('#eDate').value=e.date;
-  $('#eFormTitle').textContent='تعديل الموعد'; $('#eSave').innerHTML=IC.save+'حفظ التعديل'; $('#eCancel').classList.remove('hide'); scrollTo({top:0,behavior:'smooth'}); }
-
-$('#eList').addEventListener('click', e => {
-  const btn = e.target.closest('[data-action]');
-  if(!btn) return;
-  if(btn.dataset.action === 'edit-e') editExam(btn.dataset.id);
-  else if(btn.dataset.action === 'del-e') askAction('e', btn.dataset.id);
-});
-
-/* ===== 4) إدارة الطلاب (تصفير التقدّم ونقل الإجابات) ===== */
-function showStudentMsg(text){
-  const el=$('#sMsg'); el.textContent=text; el.classList.remove('hide');
-  setTimeout(()=>el.classList.add('hide'),4000);
-}
-
-function drawStudentsList(){
-  const q=($('#sSearch').value||'').trim().toLowerCase();
-  const filtered=cachedStudents.filter(st=>
-    !q || st.name.toLowerCase().includes(q) || st.username.toLowerCase().includes(q)
-  );
-  $('#sCount').textContent='عدد الطلاب: '+filtered.length;
-  $('#sList').innerHTML=filtered.length?filtered.map(st=>`<div class="card">
-    <div class="row" style="justify-content:space-between">
-      <div><b>${esc(st.name)}</b> <span class="small" dir="ltr">@${esc(st.username)}</span></div>
-      <span class="badge">الأسئلة المحلولة: ${st.answeredCount}</span>
-    </div>
-    <div class="small" style="margin-top:4px">تاريخ التسجيل: ${esc(st.dateStr)} | الرمز: <span dir="ltr">${esc(st.uid.slice(0,10))}...</span></div>
-    <div class="row" style="margin-top:10px">
-      <button type="button" data-action="reset-st" data-uid="${esc(st.uid)}">${IC.reset}تصفير التقدّم</button>
-      <button type="button" data-action="transfer-st" data-uid="${esc(st.uid)}">${IC.swap}نقل التقدّم لحساب جديد</button>
-      <button type="button" class="danger" data-action="del-st" data-uid="${esc(st.uid)}">${IC.trash}حذف السجل</button>
-    </div>
-  </div>`).join(''):'<div class="card small">لا يوجد طلاب مطابقون للبحث.</div>';
-}
-
-$('#sList').addEventListener('click', e => {
-  const btn = e.target.closest('[data-action]');
-  if(!btn) return;
-  const uid = btn.dataset.uid;
-  const st = cachedStudents.find(x => x.uid === uid);
-  const label = st ? st.name : '';
-  if(btn.dataset.action === 'reset-st') askAction('resetStudent', uid, 0, label);
-  else if(btn.dataset.action === 'transfer-st') openTransferModal(uid);
-  else if(btn.dataset.action === 'del-st') askAction('delStudent', uid, 0, label);
-});
-
-async function renderStudents(){
-  $('#sList').innerHTML='<div class="card small">جاري تحميل قائمة الطلاب...</div>';
-  try{
-    cachedStudents=await AdminAPI.listStudents();
-    drawStudentsList();
-  }catch(e){
-    $('#sList').innerHTML=`<div class="card err">تعذر تحميل الطلاب: ${esc(e.message)}</div>`;
-  }
-}
-$('#sSearch').oninput=drawStudentsList;
-$('#refreshStudentsBtn').onclick=renderStudents;
-
-function openTransferModal(fromUid){
-  const fromSt=cachedStudents.find(x=>x.uid===fromUid);
-  const others=cachedStudents.filter(x=>x.uid!==fromUid);
-  transferFromUid=fromUid;
-  $('#transferErr').textContent='';
-  $('#transferInfo').textContent=`سيتم دمج جميع إجابات (${fromSt?fromSt.name:''} - ${fromSt?fromSt.answeredCount:0} سؤال) مع الحساب الجديد ثم حذف هذا السجل القديم.`;
-  const sel=$('#transferTarget');
-  if(!others.length){
-    sel.innerHTML='<option value="">لا يوجد حساب آخر مسجل لنقل البيانات إليه</option>';
-    $('#transferOk').disabled=true;
-  } else {
-    sel.innerHTML=others.map(o=>`<option value="${esc(o.uid)}">${esc(o.name)} (@${esc(o.username)})</option>`).join('');
-    $('#transferOk').disabled=false;
-  }
-  $('#transferModal').classList.add('open');
-}
-$('#transferNo').onclick=()=>$('#transferModal').classList.remove('open');
-$('#transferOk').onclick=async()=>{
-  const toUid=$('#transferTarget').value;
-  if(!transferFromUid || !toUid) return;
-  const btn=$('#transferOk'); btn.disabled=true;
-  try{
-    await AdminAPI.transferStudentProgress(transferFromUid,toUid);
-    $('#transferModal').classList.remove('open');
-    await renderStudents();
-    showStudentMsg('تم نقل تقدّم الطالب إلى حسابه الجديد وحذف السجل القديم بنجاح.');
-  }catch(e){
-    $('#transferErr').textContent='فشل النقل: '+e.message;
-  }finally{ btn.disabled=false; }
-};
-
-/* ===== نافذة تأكيد العمليات ===== */
-function askAction(kind,id,qCnt=0,label=''){
+/* ===== نافذة تأكيد الحذف ===== */
+function askAction(kind,id,qCnt=0){
   pendingAction={kind,id};
   const msgs={
     l: qCnt?`هل تريد حذف هذه المحاضرة وجميع الأسئلة المرتبطة بها (${qCnt} سؤال)؟`:'هل تريد حذف هذه المحاضرة نهائياً؟',
-    q: 'هل تريد حذف هذا السؤال نهائياً؟',
-    e: 'هل تريد حذف هذا الموعد وإخفاءه من الصفحة الرئيسية؟',
-    resetStudent: `هل تريد تصفير جميع إجابات الطالب (${label}) وإعادة تقدّمه إلى 0%؟`,
-    delStudent: `هل تريد حذف سجل الطالب (${label}) وإجاباته من قاعدة البيانات؟ (ملاحظة: لحذف الدخول نهائياً احذفه أيضاً من Authentication في Firebase).`
+    q: 'هل تريد حذف هذا السؤال نهائياً؟'
   };
   $('#modalText').textContent=msgs[kind];
   $('#modal').classList.add('open');
 }
-$('#modalNo').onclick=()=>$('#modal').classList.remove('open');
+$('#modalNo').onclick=()=>{ pendingAction=null; $('#modal').classList.remove('open'); };
 $('#modalOk').onclick=async()=>{
-  const {kind,id}=pendingAction; $('#modal').classList.remove('open');
+  if(!pendingAction) return;
+  const {kind,id}=pendingAction; pendingAction=null; $('#modal').classList.remove('open');
   if(kind==='l'){
     await AdminAPI.deleteLecture(id);
     resetLForm(); renderLectures(); syncQLectures(); syncFLectures(); renderQuestions();
@@ -769,24 +523,12 @@ $('#modalOk').onclick=async()=>{
     await AdminAPI.deleteQuestion(id);
     if(editQ===id) resetQForm();
     renderQuestions(); renderLectures();
-  } else if(kind==='e'){
-    await AdminAPI.deleteExam(id);
-    if(editE===id) resetEForm();
-    renderExams();
-  } else if(kind==='resetStudent'){
-    await AdminAPI.resetStudentProgress(id);
-    await renderStudents();
-    showStudentMsg('تم تصفير تقدّم الطالب بنجاح.');
-  } else if(kind==='delStudent'){
-    await AdminAPI.deleteStudentRecord(id);
-    await renderStudents();
-    showStudentMsg('تم حذف سجل الطالب من قاعدة البيانات.');
   }
 };
 
 /* ===== التشغيل ===== */
 $('#logoutBtn').innerHTML=IC.out+'خروج';
-$('#lSubject').innerHTML=opts(SUBJECTS); $('#qSubject').innerHTML=opts(SUBJECTS); $('#eSubject').innerHTML=opts(SUBJECTS);
+$('#lSubject').innerHTML=opts(SUBJECTS); $('#qSubject').innerHTML=opts(SUBJECTS);
 $('#flSubject').innerHTML=opts(SUBJECTS,true); $('#fSubject').innerHTML=opts(SUBJECTS,true);
 ['flSubject','flSide'].forEach(i=>$('#'+i).onchange=renderLectures);
 $('#fSubject').onchange=()=>{ syncFLectures(); renderQuestions(); };
@@ -802,7 +544,6 @@ auth.onAuthStateChanged(async user => {
     await AdminAPI.refreshAll();
     resetLForm(); renderLectures();
     syncFLectures(); resetQForm(); renderQuestions();
-    resetEForm(); renderExams();
   } else {
     if(user) await auth.signOut();
     $('#app').classList.add('hide');
