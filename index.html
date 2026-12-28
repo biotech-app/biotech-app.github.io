@@ -117,11 +117,6 @@ button.pri {
   color: var(--on-ac);
   font-weight: 600;
 }
-button.essay-btn {
-  background: var(--card2);
-  color: var(--tx);
-  border: 1.5px solid var(--bd-strong);
-}
 button.danger {
   background: var(--bad);
   color: #ffffff;
@@ -420,10 +415,6 @@ button.danger .btn-count {
   background: rgba(255, 255, 255, 0.22);
   color: #ffffff;
 }
-button.essay-btn .btn-count {
-  background: var(--bd-strong);
-  color: var(--tx);
-}
 
 .type-choice-list {
   display: flex;
@@ -621,7 +612,6 @@ button:focus-visible, .subject-card:focus-visible {
     border-color: var(--ac);
   }
   button.pri:not(:disabled):hover { opacity: .92; }
-  button.essay-btn:not(:disabled):hover { border-color: var(--ac); }
   .choice-row-btn:not(:disabled):hover { border-color: var(--ac); }
   button.danger:not(:disabled):hover { opacity: .92; }
   .opt:not(:disabled):hover { border-color: var(--ac); }
@@ -719,17 +709,15 @@ const SUBJECTS = [
 ];
 
 const TYPE_META = {
-  mcq:   { title: 'MCQ',   short: 'MCQ',   cls: 'pri',       ltr: true },
-  tf:    { title: 'T/F',   short: 'T/F',   cls: 'pri',       ltr: true },
-  essay: { title: 'مقالي', short: 'مقالي', cls: 'essay-btn', ltr: false }
+  mcq: { title: 'MCQ', short: 'MCQ', cls: 'pri', ltr: true },
+  tf:  { title: 'T/F', short: 'T/F', cls: 'pri', ltr: true }
 };
-const TYPE_ORDER = ['mcq', 'tf', 'essay'];
+const TYPE_ORDER = ['mcq', 'tf'];
 
 function qType(q){
   const t = String(q && q.type || '').trim().toLowerCase();
   if(t === 'mcq') return 'mcq';
   if(t === 'tf' || t === 't/f' || t === 'truefalse') return 'tf';
-  if(t === 'essay') return 'essay';
   return 'other';
 }
 
@@ -757,7 +745,7 @@ const DataService = {
     return { theory, practical };
   },
   getLectures(subjectId, side){
-    const qs = State.questions.filter(q => q.subjectId === subjectId && q.side === side);
+    const qs = State.questions.filter(q => q.subjectId === subjectId && q.side === side && Boolean(TYPE_META[qType(q)]));
     return State.lectures
       .filter(l => l.subjectId === subjectId && l.side === side)
       .sort((a, b) => Number(a.num) - Number(b.num))
@@ -841,7 +829,7 @@ const IC = {
 $('#backBtn').innerHTML = IC.back;
 
 function formatLecturesCount(n){
-  if(n <= 0) return 'قريباً';
+  if(n <= 0) return 'انتهى الامتحان';
   if(n === 1) return 'محاضرة واحدة';
   if(n === 2) return 'محاضرتان';
   if(n >= 3 && n <= 10) return `${n} محاضرات`;
@@ -881,7 +869,7 @@ let route = { page: 'home', sid: null, tab: 'theory' };
 const lid = (sid, side, num) => `${sid}-${side[0]}${num}`;
 const pc = (x, n) => n ? Math.round(x / n * 100) : 0;
 
-/* يحسب الصحيحة فقط والخاطئة فقط لجميع أنواع الأسئلة */
+/* يحسب الصحيحة فقط والخاطئة فقط للأسئلة المعتمدة */
 const lecStat = l => {
   const a = DataService.getAnswers();
   let c = 0, w = 0;
@@ -1016,7 +1004,7 @@ function homeCard(s){
   if(practical > 0) pills.push(`<span class="meta-pill">عملي: ${esc(formatLecturesCount(practical))}</span>`);
   const metaHtml = pills.length
     ? `<div class="subject-meta-wrap">${pills.join('')}</div>`
-    : `<div class="subject-meta">قريباً</div>`;
+    : `<div class="subject-meta">${esc(formatLecturesCount(0))}</div>`;
 
   return `<div class="card subject-card" id="subject-${esc(s.id)}" data-sid="${esc(s.id)}">
     <div class="icon-box" style="--tint:${s.bg};--tint-bd:${s.bd}">${s.icon}</div>
@@ -1032,7 +1020,7 @@ function subjectView(s){
   const hasPractical = practicalLectures.length > 0;
 
   if(!hasTheory && !hasPractical){
-    return `<div class="card small" style="text-align:center;padding:32px 16px">انتهى الإمتحان.</div>`;
+    return `<div class="card small" style="text-align:center;padding:32px 16px">انتهى الامتحان.</div>`;
   }
 
   let side = route.tab;
@@ -1350,7 +1338,6 @@ function showQ(){
   let b = head() + `<h3 class="question-text" style="margin:14px 0;font-weight:600;line-height:1.6">${esc(q.q)}</h3>`;
   if(t === 'mcq' && Array.isArray(q.options)) b += q.options.map((o, n) => `<button type="button" class="opt" data-action="ans-mcq" data-idx="${n}">${esc(o)}</button>`).join('');
   if(t === 'tf') b += `<button type="button" class="opt" data-action="ans-tf" data-val="true">صح</button><button type="button" class="opt" data-action="ans-tf" data-val="false">خطأ</button>`;
-  if(t === 'essay') b += `<button type="button" class="pri" id="showAns" data-action="show-essay" style="width:100%">إظهار الجواب النموذجي</button>`;
   $('#quizBox').innerHTML = b + '<div id="fb"></div>';
 }
 
@@ -1370,13 +1357,6 @@ function answer(a){
   record(ok);
   $('#fb').innerHTML = `<div class="exp"><b>${ok ? IC.check + 'إجابة صحيحة' : IC.x + 'إجابة خاطئة'}</b>${q.exp ? '<br>' + esc(q.exp) : ''}</div><button type="button" class="pri" style="width:100%;margin-top:12px" data-action="next-q">التالي</button>`;
 }
-function showEssay(){
-  const q = Q.list[Q.i];
-  $('#showAns').remove();
-  $('#fb').innerHTML = `<div class="exp"><b>الجواب النموذجي:</b><br>${esc(q.answer)}${q.exp ? '<br><span class="small">' + esc(q.exp) + '</span>' : ''}</div>
-  <div class="row" style="margin-top:12px"><button type="button" class="pri" style="flex:1" data-action="self-eval" data-ok="true">أجبت صح</button><button type="button" style="flex:1" data-action="self-eval" data-ok="false">أحتاج مراجعة</button></div>`;
-}
-function selfEval(ok){ record(ok); Q.i++; showQ(); }
 function endRound(){
   const m = TYPE_META[Q.type];
   const tTag = m ? ` (${m.short})` : '';
@@ -1401,9 +1381,7 @@ $('#quizBox').addEventListener('click', e => {
   else if(act === 'start-wrong-type') startWrongQuiz(btn.dataset.sid, btn.dataset.side, btn.dataset.lid, btn.dataset.type);
   else if(act === 'ans-mcq') answer(Number(btn.dataset.idx));
   else if(act === 'ans-tf') answer(btn.dataset.val === 'true');
-  else if(act === 'show-essay') showEssay();
   else if(act === 'next-q'){ Q.i++; showQ(); }
-  else if(act === 'self-eval') selfEval(btn.dataset.ok === 'true');
   else if(act === 'retry-wrong'){
     Q.list = [...Q.wrong];
     Q.wrong = []; Q.i = 0; Q.round++; showQ();
