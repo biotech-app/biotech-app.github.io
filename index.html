@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>منصة التقانة الأحيائية</title>
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png">
 <link rel="shortcut icon" type="image/png" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="manifest" href="./manifest.json">
@@ -12,11 +13,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script>try{var t=localStorage.getItem('bio_theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
 <style>
-#loader::before {
-  content: "";
+.spinner {
   display: block;
   width: 34px;
   height: 34px;
@@ -45,7 +45,7 @@ main{max-width:900px;margin:auto;padding:16px}
 @media(min-width:640px){.grid{grid-template-columns:1fr 1fr}}
 @media(min-width:900px){.grid{grid-template-columns:repeat(3,1fr)}}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:16px}
-.subject-card{cursor:pointer;transition:.2s}.subject-card:hover{transform:translateY(-3px);border-color:var(--ac)}
+.subject-card{cursor:pointer;transition:.2s}
 .icon{font-size:2rem}
 .bar{height:9px;border-radius:9px;background:var(--card2);overflow:hidden;margin:6px 0}
 .bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--ac),var(--ok));transition:width .4s}
@@ -54,58 +54,63 @@ main{max-width:900px;margin:auto;padding:16px}
 .tabs{display:flex;gap:8px;margin:14px 0}.tabs button{flex:1;padding:10px}.tabs .on{background:var(--ac);color:#04202a;font-weight:700}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .lecture{display:flex;flex-direction:column;gap:8px;margin-top:10px}
-input,select{background:var(--card2);border:1px solid var(--bd);border-radius:10px;padding:9px 12px;width:100%}
-.pass-wrap{position:relative;display:flex;align-items:center}
-.pass-wrap input{padding-right:42px}
-.pass-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:transparent;border:0;padding:6px;color:var(--mu);display:flex;align-items:center;justify-content:center;border-radius:8px}
-.pass-eye:hover{color:var(--tx);background:rgba(127,127,127,.12)}
-.pass-eye .ic{margin-left:0}
+.check-line{display:flex;align-items:center;gap:8px;font-size:.86rem;color:var(--tx);cursor:pointer;user-select:none}
+.check-line input{width:auto;accent-color:var(--ac)}
 .modal-bg{position:fixed;inset:0;background:rgba(3,10,20,.8);display:none;align-items:center;justify-content:center;padding:12px;z-index:20}
 .modal-bg.open{display:flex}
 .qbox{background:var(--card);border-radius:18px;padding:20px;width:100%;max-width:560px;max-height:92vh;overflow:auto;border:1px solid var(--bd)}
 .opt{display:block;width:100%;text-align:right;margin:8px 0;padding:11px;border:1px solid var(--bd)}
 .opt.right{background:var(--ok);color:#04202a}.opt.wrong{background:var(--bad);color:#fff}
 .exp{margin-top:10px;padding:10px;border-radius:10px;background:var(--card2);border-right:4px solid var(--ac)}
-#auth{max-width:420px;margin:8vh auto;padding:16px}
-#auth label{display:block;margin:12px 0 4px;font-size:.9rem}
 .hide{display:none!important}
-.err{color:var(--bad);margin-top:8px;min-height:1.5em}
-.ok-msg{color:var(--ok);margin-top:8px;font-size:.88rem}
+.err{color:var(--bad)}
 .bar.red>i{background:var(--bad);opacity:.75}.ic{vertical-align:-3px;margin-left:4px}.lec-body{margin-top:8px}
-#loader{text-align:center;margin-top:20vh;color:var(--mu)}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(16px);background:var(--card2);color:var(--tx);border:1px solid var(--bd);padding:10px 18px;border-radius:24px;font-size:.9rem;box-shadow:0 8px 24px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:50;white-space:nowrap}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* إزالة وميض اللمس على جميع العناصر */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* منع التحديد العرضي وتأخير اللمس على الأزرار والبطاقات */
+button, .subject-card, .tabs button, .opt, .check-line {
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+/* إزالة إطار التركيز عند الضغط باللمس مع إبقائه للكيبورد */
+button:focus, .subject-card:focus {
+  outline: none;
+}
+button:focus-visible, .subject-card:focus-visible {
+  outline: 2px solid var(--ac);
+  outline-offset: 2px;
+}
+
+/* تفعيل تأثير hover فقط لأجهزة الماوس/اللابتوب حتى لا يلتصق أو يومض بالموبايل */
+@media (hover: hover) {
+  .subject-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--ac);
+  }
+}
+
+/* منع خفوت/وميض لون الخيار الصحيح أو الخاطئ عند تعطيله بعد الإجابة */
+.opt.right, .opt.wrong {
+  opacity: 1;
+}
 </style>
 </head>
 <body>
 
-<div id="loader">جاري الاتصال بالمنصة...</div>
-
-<div id="auth" class="hide">
-  <form class="card" id="authForm" onsubmit="return false">
-    <h2 style="text-align:center">منصة التقانة الأحيائية</h2>
-    <p class="small" style="text-align:center">كلية العلوم التطبيقية - الكورس الأول</p>
-    <div class="tabs"><button type="button" id="tabLogin" class="on">تسجيل الدخول</button><button type="button" id="tabSignup">حساب جديد</button></div>
-    <label for="inUser">المعرف (Username بالإنجليزي)</label>
-    <input id="inUser" name="username" dir="ltr" autocapitalize="none" autocomplete="username">
-    <label for="inPass">كلمة السر</label>
-    <div class="pass-wrap">
-      <input id="inPass" name="password" type="password" dir="ltr" autocomplete="current-password">
-      <button type="button" class="pass-eye" id="togglePass" aria-label="إظهار كلمة السر" title="إظهار كلمة السر"></button>
-    </div>
-    <div class="err" id="authErr"></div>
-    <button type="submit" class="pri" id="authBtn" style="width:100%;margin-top:6px">دخول</button>
-    <p class="small hide" id="authNote" style="margin-top:10px">يرجى حفظ معرّفك وكلمة السر بلقطة شاشة، فلا يوجد استرجاع تلقائي للحساب.</p>
-  </form>
-</div>
-
-<div id="app" class="hide">
+<div id="app">
   <header>
     <div class="row"><button id="backBtn" class="hide">→</button><h1 id="title">المواد الدراسية</h1></div>
     <div class="row">
       <button id="examsBtn" class="sm" title="جدول الامتحانات">الامتحانات</button>
       <button id="themeBtn" title="تبديل الوضع" aria-label="تبديل الوضع"></button>
-      <button id="accountBtn" class="sm">الحساب</button>
     </div>
   </header>
   <main id="view"></main>
@@ -134,21 +139,10 @@ input,select{background:var(--card2);border:1px solid var(--bd);border-radius:10
   </div>
 </div>
 
-<div id="logoutModal" class="modal-bg">
-  <div class="qbox" style="max-width:400px">
-    <h3>تأكيد تسجيل الخروج</h3>
-    <p style="margin:10px 0">تذكير مهم: تأكد من تذكّر <b>معرّفك وكلمة المرور</b> قبل تسجيل الخروج حتى لا تفقد الوصول إلى تقدّمك.</p>
-    <div class="row" style="margin-top:14px">
-      <button class="danger" id="logoutConfirm" style="flex:1">نعم، تسجيل الخروج</button>
-      <button id="logoutCancel" style="flex:1">إلغاء</button>
-    </div>
-  </div>
-</div>
-
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script>
-/* ============ 1) تهيئة Firebase ============ */
+/* ============ 1) تهيئة Firebase للقراءة فقط ============ */
 const firebaseConfig = {
   apiKey: "AIzaSyD8E6NztkoRrspcCCD89PFt8LAWCFptBhM",
   authDomain: "colege100.firebaseapp.com",
@@ -158,52 +152,46 @@ const firebaseConfig = {
   appId: "1:286664324995:web:c7eb3fcac8a3410d5c68b6"
 };
 firebase.initializeApp(firebaseConfig);
-const auth = firebase.auth();
 const db = firebase.firestore();
 
-const ADMIN_EMAIL = 'admin@colege100.app';
-const DOMAIN = '@colege100.app';
-const toEmail = u => u.includes('@') ? u : (u + DOMAIN);
-const fromEmail = e => (e || '').replace(DOMAIN, '');
-
-try { localStorage.removeItem('bio_cred'); } catch(e) {}
-
-function arabicAuthError(err){
-  const c = err && err.code || '';
-  if(c==='auth/email-already-in-use') return 'هذا المعرف مستخدم مسبقاً، اختر معرفاً آخر';
-  if(c==='auth/invalid-credential' || c==='auth/user-not-found' || c==='auth/wrong-password') return 'المعرف أو كلمة السر غير صحيحة';
-  if(c==='auth/weak-password') return 'كلمة السر ضعيفة (6 أحرف على الأقل)';
-  if(c==='auth/requires-recent-login') return 'يرجى تسجيل الخروج ثم الدخول مجدداً لتغيير كلمة المرور';
-  if(c==='auth/network-request-failed') return 'تحقق من اتصالك بالإنترنت';
-  return err.message || 'حدث خطأ أثناء الاتصال';
-}
-
-const Auth = {
-  async signUp(username, pass){
-    if(username === 'admin') throw new Error('هذا المعرف محجوز للإدارة');
-    try{
-      const cred = await auth.createUserWithEmailAndPassword(toEmail(username), pass);
-      await cred.user.updateProfile({ displayName: username });
-      await db.collection('users').doc(cred.user.uid).set({
-        name: username, username, createdAt: firebase.firestore.FieldValue.serverTimestamp()
-      });
-      return { uid: cred.user.uid, username };
-    }catch(e){ throw new Error(arabicAuthError(e)); }
-  },
-  async signIn(username, pass){
-    if(username === 'admin' || toEmail(username).toLowerCase() === ADMIN_EMAIL){
-      throw new Error('حساب الإدارة مخصص للوحة التحكم فقط');
-    }
-    try{
-      const cred = await auth.signInWithEmailAndPassword(toEmail(username), pass);
-      return { uid: cred.user.uid, username };
-    }catch(e){ throw new Error(arabicAuthError(e)); }
-  },
-  signOut(){ return auth.signOut(); },
-  current(){ return auth.currentUser; }
+/* ============ 2) أدوات التخزين المحلي (localStorage) ============ */
+const KEYS = {
+  answers: 'bio_answers_v1',
+  lectures: 'bio_cache_lectures_v1',
+  questions: 'bio_cache_questions_v1',
+  exams: 'bio_cache_exams_v1',
+  theme: 'bio_theme',
+  shuffle: 'bio_shuffle'
 };
 
-/* ============ 2) المواد وطبقة البيانات السحابية ============ */
+function lsGetRaw(key, fallback = null){
+  try{ const v = localStorage.getItem(key); return v === null ? fallback : v; }catch(e){ return fallback; }
+}
+function lsSetRaw(key, val){
+  try{ localStorage.setItem(key, val); return true; }catch(e){ return false; }
+}
+function lsGet(key, fallback){
+  try{
+    const v = localStorage.getItem(key);
+    return v === null ? fallback : JSON.parse(v);
+  }catch(e){ return fallback; }
+}
+function lsSet(key, val){
+  try{
+    localStorage.setItem(key, JSON.stringify(val));
+    return true;
+  }catch(e){ return false; }
+}
+function loadLocalAnswers(){
+  const raw = lsGet(KEYS.answers, null);
+  return (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+}
+function loadLocalArray(key){
+  const raw = lsGet(key, null);
+  return Array.isArray(raw) ? raw : [];
+}
+
+/* ============ 3) المواد وطبقة البيانات ============ */
 const SUBJECTS = [
   {id:'virology',     name:'فايروسات',          icon:'🦠'},
   {id:'physiology',   name:'فسلجة حيوان',        icon:'🫀'},
@@ -214,12 +202,17 @@ const SUBJECTS = [
 ];
 
 const State = {
-  lectures: [],
-  questions: [],
-  exams: [],
-  answers: {},
-  unsubs: []
+  lectures: loadLocalArray(KEYS.lectures),
+  questions: loadLocalArray(KEYS.questions),
+  exams: loadLocalArray(KEYS.exams),
+  answers: loadLocalAnswers()
 };
+
+const loaded = {
+  lectures: State.lectures.length > 0,
+  questions: State.questions.length > 0
+};
+let syncErr = '';
 
 const DataService = {
   getSubjects(){ return SUBJECTS; },
@@ -236,15 +229,13 @@ const DataService = {
       }));
   },
   getAnswers(){ return State.answers; },
-  async saveAnswer(qid, ok){
+  saveAnswer(qid, ok){
     State.answers[qid] = ok;
-    const u = Auth.current();
-    if(!u) return;
-    try{
-      await db.collection('user_answers').doc(u.uid).set({ [qid]: ok }, { merge: true });
-    }catch(e){ console.error('خطأ حفظ الإجابة:', e); }
+    if(!lsSet(KEYS.answers, State.answers)){
+      showToast('تعذر حفظ إجابتك في ذاكرة المتصفح', 3000);
+    }
   },
-  async resetSectionAnswers(subjectId, side){
+  resetSectionAnswers(subjectId, side){
     const activeQids = new Set(State.questions.map(q => q.id));
     const targetQids = new Set(
       State.questions
@@ -256,68 +247,61 @@ const DataService = {
       if(!activeQids.has(k) && k.startsWith(orphanPrefix)) targetQids.add(k);
     });
     if(!targetQids.size) return;
-    const patch = {};
-    targetQids.forEach(id => {
-      delete State.answers[id];
-      patch[id] = firebase.firestore.FieldValue.delete();
-    });
-    const u = Auth.current();
-    if(!u) return;
-    try{
-      await db.collection('user_answers').doc(u.uid).set(patch, { merge: true });
-    }catch(e){ console.error('خطأ تصفير التقدم:', e); }
+    targetQids.forEach(id => delete State.answers[id]);
+    if(!lsSet(KEYS.answers, State.answers)){
+      showToast('تعذر تحديث الذاكرة المحلية', 3000);
+    }
   }
 };
 
-function stopListeners(){
-  State.unsubs.forEach(fn => { try{ fn(); }catch(e){} });
-  State.unsubs = [];
+function startCloudSync(){
+  const handleErr = (e) => {
+    console.error('Firestore sync:', e);
+    if(e && e.code === 'permission-denied'){
+      syncErr = 'تعذر قراءة المواد والأسئلة: تأكد من تحديث قواعد أمان Firestore للسماح بالقراءة العامة.';
+    } else if(!State.lectures.length && !State.questions.length){
+      syncErr = 'تعذر الاتصال بالمنصة حالياً، تحقق من اتصالك بالإنترنت.';
+    }
+    loaded.lectures = true;
+    loaded.questions = true;
+    render();
+  };
+
+  db.collection('lectures').onSnapshot(snap => {
+    State.lectures = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    lsSet(KEYS.lectures, State.lectures);
+    loaded.lectures = true;
+    syncErr = '';
+    render();
+  }, handleErr);
+
+  db.collection('questions').onSnapshot(snap => {
+    State.questions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    lsSet(KEYS.questions, State.questions);
+    loaded.questions = true;
+    syncErr = '';
+    render();
+  }, handleErr);
+
+  db.collection('exam_schedules').onSnapshot(snap => {
+    State.exams = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    lsSet(KEYS.exams, State.exams);
+    render();
+  }, e => console.error('Firestore exams sync:', e));
 }
 
-async function startCloudSync(uid){
-  stopListeners();
-  try{
-    const ansDoc = await db.collection('user_answers').doc(uid).get();
-    if(!Auth.current() || Auth.current().uid !== uid) return;
-    State.answers = ansDoc.exists ? (ansDoc.data() || {}) : {};
-  }catch(e){
-    if(!Auth.current() || Auth.current().uid !== uid) return;
-    State.answers = {};
-  }
-
-  const onErr = e => console.error('Firestore sync:', e);
-  State.unsubs.push(
-    db.collection('lectures').onSnapshot(snap => {
-      if(!Auth.current() || Auth.current().uid !== uid) return;
-      State.lectures = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      render();
-    }, onErr),
-    db.collection('questions').onSnapshot(snap => {
-      if(!Auth.current() || Auth.current().uid !== uid) return;
-      State.questions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      render();
-    }, onErr),
-    db.collection('exam_schedules').onSnapshot(snap => {
-      if(!Auth.current() || Auth.current().uid !== uid) return;
-      State.exams = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      render();
-    }, onErr)
-  );
-}
-
-/* ============ 3) العرض والحسابات ============ */
-const $=s=>document.querySelector(s);
-const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const subjName=id=>(SUBJECTS.find(x=>x.id===id)||{name:id}).name;
-const SIDE={theory:'النظري',practical:'العملي'}, KIND={monthly:'شهري',final:'فاينل'};
-const svg=d=>`<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-const IC={
-  check:svg('<path d="M5 12l5 5 9-10"/>'),
-  x:svg('<path d="M6 6l12 12M18 6L6 18"/>'),
-  moon:svg('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
-  sun:svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>'),
-  eye:svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>'),
-  eyeOff:svg('<path d="M17.94 17.94A10.9 10.9 0 0 1 12 19c-6.4 0-10-7-10-7a21.8 21.8 0 0 1 5.06-5.94M9.9 4.24A9.1 9.1 0 0 1 12 4c6.4 0 10 7 10 7a21.8 21.8 0 0 1-2.16 3.19M1 1l22 22"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/>')
+/* ============ 4) العرض والحسابات ============ */
+const $ = s => document.querySelector(s);
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const subjName = id => (SUBJECTS.find(x => x.id === id) || { name: id }).name;
+const SIDE = { theory: 'النظري', practical: 'العملي' };
+const KIND = { monthly: 'شهري', final: 'فاينل' };
+const svg = d => `<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const IC = {
+  check: svg('<path d="M5 12l5 5 9-10"/>'),
+  x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+  moon: svg('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
+  sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>')
 };
 
 let toastTimer = null;
@@ -329,97 +313,66 @@ function showToast(msg, ms = 2500){
   toastTimer = setTimeout(() => el.classList.remove('show'), ms);
 }
 
-let route={page:'home',sid:null,tab:'theory'};
-const daysLeft=d=>Math.ceil((new Date(d+'T00:00:00')-new Date().setHours(0,0,0,0))/864e5);
-const lid=(sid,side,num)=>`${sid}-${side[0]}${num}`;
-const pc=(x,n)=>n?Math.round(x/n*100):0;
+let shuffleMode = lsGetRaw(KEYS.shuffle, '0') === '1';
+let route = { page: 'home', sid: null, tab: 'theory' };
+const daysLeft = d => {
+  if(!d) return -1;
+  return Math.ceil((new Date(d + 'T00:00:00') - new Date().setHours(0, 0, 0, 0)) / 864e5);
+};
+const lid = (sid, side, num) => `${sid}-${side[0]}${num}`;
+const pc = (x, n) => n ? Math.round(x / n * 100) : 0;
 
-const lecStat=l=>{
-  const a=DataService.getAnswers(); let c=0, w=0;
-  l.questions.forEach(q=>{ if(a[q.id]===true) c++; else if(a[q.id]===false) w++; });
-  return {n:l.questions.length, c, w};
+const lecStat = l => {
+  const a = DataService.getAnswers();
+  let c = 0, w = 0;
+  l.questions.forEach(q => {
+    if(a[q.id] === true) c++;
+    else if(a[q.id] === false) w++;
+  });
+  return { n: l.questions.length, c, w };
 };
 
-const sidePct=(sid,side)=>{
-  const L=DataService.getLectures(sid,side);
+const sidePct = (sid, side) => {
+  const L = DataService.getLectures(sid, side);
   if(!L.length) return 0;
-  const totalRatio=L.reduce((sum,l)=>{
-    const st=lecStat(l);
-    return sum+(st.n ? (st.c/st.n) : 0);
-  },0);
-  return Math.round((totalRatio/L.length)*100);
+  const totalRatio = L.reduce((sum, l) => {
+    const st = lecStat(l);
+    return sum + (st.n ? (st.c / st.n) : 0);
+  }, 0);
+  return Math.round((totalRatio / L.length) * 100);
 };
 
 function render(){
-  if($('#app').classList.contains('hide')) return;
-  const v=$('#view');
-  $('#backBtn').classList.toggle('hide', route.page==='home');
-  $('#accountBtn').classList.toggle('hide', route.page==='account');
-  if(route.page==='home'){
-    $('#title').textContent='المواد الدراسية';
-    v.innerHTML='<div class="grid" id="subjectsGrid">'+DataService.getSubjects().map(homeCard).join('')+'</div>';
-  } else if(route.page==='account'){
-    $('#title').textContent='الحساب';
-    v.innerHTML=accountView();
-  } else {
-    const s=SUBJECTS.find(x=>x.id===route.sid);
-    if(!s){
-      route={page:'home',sid:null,tab:'theory'};
-      $('#title').textContent='المواد الدراسية';
-      v.innerHTML='<div class="grid" id="subjectsGrid">'+DataService.getSubjects().map(homeCard).join('')+'</div>';
+  const v = $('#view');
+  $('#backBtn').classList.toggle('hide', route.page === 'home');
+
+  const isWaiting = (!loaded.lectures || !loaded.questions) && !syncErr;
+  const errBanner = syncErr
+    ? `<div class="card" style="border-color:var(--bad);margin-bottom:14px"><div class="err">${esc(syncErr)}</div></div>`
+    : '';
+
+  if(route.page === 'home'){
+    $('#title').textContent = 'المواد الدراسية';
+    if(isWaiting){
+      v.innerHTML = `<div class="card" style="text-align:center;padding:36px 16px"><div class="spinner"></div><div class="small">جاري تحميل المواد والأسئلة...</div></div>`;
       return;
     }
-    $('#title').textContent=s.name;
-    v.innerHTML=subjectView(s);
+    v.innerHTML = errBanner + '<div class="grid" id="subjectsGrid">' + DataService.getSubjects().map(homeCard).join('') + '</div>';
+  } else {
+    const s = SUBJECTS.find(x => x.id === route.sid);
+    if(!s){
+      route = { page: 'home', sid: null, tab: 'theory' };
+      $('#title').textContent = 'المواد الدراسية';
+      v.innerHTML = errBanner + '<div class="grid" id="subjectsGrid">' + DataService.getSubjects().map(homeCard).join('') + '</div>';
+      return;
+    }
+    $('#title').textContent = s.name;
+    v.innerHTML = errBanner + subjectView(s);
   }
 }
 
-function accountView(){
-  const u = Auth.current();
-  const username = u ? fromEmail(u.email) : '';
-
-  return `<div class="card">
-    <h3 style="margin-bottom:12px">بيانات حسابك</h3>
-    <div style="padding:10px 12px;border-radius:10px;background:var(--card2);margin-bottom:12px">
-      <div class="small">المعرف (Username)</div>
-      <div class="row" style="justify-content:space-between;margin-top:4px">
-        <b dir="ltr">${esc(username)}</b>
-        <button type="button" class="sm" data-action="copy-user">نسخ</button>
-      </div>
-    </div>
-
-    <div style="padding:12px;border-radius:10px;background:var(--card2);margin-bottom:12px">
-      <b style="font-size:.95rem">تغيير كلمة المرور</b>
-      <label for="newPassIn" class="small" style="display:block;margin:8px 0 4px">كلمة المرور الجديدة (6 أحرف على الأقل)</label>
-      <input id="newPassIn" type="password" dir="ltr" placeholder="أدخل كلمة المرور الجديدة" autocomplete="new-password">
-      <div class="err" id="passChangeErr" style="min-height:0;font-size:.82rem"></div>
-      <div class="ok-msg hide" id="passChangeOk"></div>
-      <button type="button" class="pri sm" id="changePassBtn" data-action="change-pass" style="margin-top:8px">تحديث كلمة المرور</button>
-    </div>
-
-    <p class="small">يرجى حفظ معرّفك وكلمة المرور في مكان آمن لتتمكن من الدخول في أي وقت.</p>
-    <button type="button" class="danger" style="width:100%;margin-top:14px" data-action="logout">تسجيل الخروج</button>
-  </div>`;
-}
-
-function copyText(txt, btn){
-  if(navigator.clipboard) navigator.clipboard.writeText(txt).catch(()=>{});
-  const old = btn.textContent;
-  btn.textContent = 'تم النسخ';
-  setTimeout(() => { btn.textContent = old; }, 1500);
-}
-
-function askLogout(){ $('#logoutModal').classList.add('open'); }
-$('#logoutCancel').onclick = () => $('#logoutModal').classList.remove('open');
-$('#logoutConfirm').onclick = () => {
-  $('#logoutModal').classList.remove('open');
-  route = { page: 'home', sid: null, tab: 'theory' };
-  $('#view').innerHTML = '';
-  Auth.signOut();
-};
-
-/* ============ إدارة التنقل وزر الرجوع في النظام (إشعار سفلي بدون نافذة) ============ */
-let historyReady = false, lastBackTime = 0;
+/* ============ إدارة التنقل وزر الرجوع في النظام ============ */
+let historyReady = false, lastBackTime = 0, rearmTimer = null;
 
 function ensureHistoryGuard(){
   if(historyReady) return;
@@ -430,6 +383,7 @@ function ensureHistoryGuard(){
 document.addEventListener('pointerdown', ensureHistoryGuard, { once: true, capture: true });
 
 function initHistory(){
+  clearTimeout(rearmTimer);
   if(historyReady){
     history.replaceState({ p: 'home' }, '');
     return;
@@ -438,6 +392,7 @@ function initHistory(){
 }
 
 function openSubject(id){
+  clearTimeout(rearmTimer);
   ensureHistoryGuard();
   if(history.state && history.state.p === 'guard'){
     history.pushState({ p: 'home' }, '');
@@ -448,40 +403,20 @@ function openSubject(id){
   scrollTo(0, 0);
 }
 
-function openAccount(){
-  if(route.page === 'account') return;
-  ensureHistoryGuard();
-  if(history.state && history.state.p === 'guard'){
-    history.pushState({ p: 'home' }, '');
-  }
-  route = { page: 'account', sid: null, tab: 'theory' };
-  history.pushState({ p: 'account' }, '');
-  render();
-  scrollTo(0, 0);
-}
-
 window.addEventListener('popstate', (e) => {
-  if($('#app').classList.contains('hide')) return;
-
-  const extraModals = ['#resetModal', '#logoutModal', '#examsModal'].filter(s => $(s).classList.contains('open'));
-  if(extraModals.length){
-    extraModals.forEach(s => $(s).classList.remove('open'));
+  if($('#resetModal').classList.contains('open')){
+    $('#resetModal').classList.remove('open');
     history.pushState({ p: route.page, sid: route.sid }, '');
     return;
   }
 
   const st = e.state || {};
-  if(st.p === 'quiz') return;
+  if(st.p === 'quiz' || st.p === 'exams') return;
   $('#quiz').classList.remove('open');
+  $('#examsModal').classList.remove('open');
 
   if(st.p === 'subject' && st.sid){
     route = { page: 'subject', sid: st.sid, tab: route.tab || 'theory' };
-    render();
-    return;
-  }
-
-  if(st.p === 'account'){
-    route = { page: 'account', sid: null, tab: 'theory' };
     render();
     return;
   }
@@ -492,99 +427,117 @@ window.addEventListener('popstate', (e) => {
     return;
   }
 
-  // وصلنا لحالة guard في الصفحة الرئيسية
   route = { page: 'home', sid: null, tab: 'theory' };
   render();
 
   const now = Date.now();
   if(now - lastBackTime < 2500){
-    history.back();
-  } else {
-    lastBackTime = now;
-    showToast('للخروج من التطبيق اضغط زر الرجوع مرتين', 2500);
-    history.pushState({ p: 'home' }, '');
+    clearTimeout(rearmTimer);
+    return;
   }
+  lastBackTime = now;
+  showToast('للخروج من التطبيق اضغط زر الرجوع مرة أخرى', 2500);
+  clearTimeout(rearmTimer);
+  rearmTimer = setTimeout(() => {
+    if(history.state && history.state.p === 'guard'){
+      history.pushState({ p: 'home' }, '');
+    }
+  }, 2500);
 });
 
 function homeCard(s){
-  const upcoming=DataService.getExamSchedules()
-    .filter(e=>e.subjectId===s.id)
-    .map(e=>({...e,d:daysLeft(e.date)}))
-    .filter(e=>e.d>=0)
-    .sort((a,b)=>a.d-b.d);
-  const ex=upcoming[0];
-  const moreCount=upcoming.length>1 ? ` <span class="badge">+${upcoming.length-1}</span>` : '';
-  const tp=sidePct(s.id,'theory'), pp=sidePct(s.id,'practical');
-  return `<div class="card subject-card" id="subject-${s.id}" data-sid="${s.id}">
-    <div class="icon">${s.icon}</div><h3 style="margin-bottom:8px">${s.name}</h3>
+  const upcoming = DataService.getExamSchedules()
+    .filter(e => e.subjectId === s.id)
+    .map(e => ({ ...e, d: daysLeft(e.date) }))
+    .filter(e => e.d >= 0)
+    .sort((a, b) => a.d - b.d);
+  const ex = upcoming[0];
+  const moreCount = upcoming.length > 1 ? ` <span class="badge">+${upcoming.length - 1}</span>` : '';
+  const tp = sidePct(s.id, 'theory'), pp = sidePct(s.id, 'practical');
+  return `<div class="card subject-card" id="subject-${esc(s.id)}" data-sid="${esc(s.id)}">
+    <div class="icon">${s.icon}</div><h3 style="margin-bottom:8px">${esc(s.name)}</h3>
     <div class="small">تقدّم النظري: ${tp}%</div>
     <div class="bar"><i style="width:${tp}%"></i></div>
     <div class="small" style="margin-top:6px">تقدّم العملي: ${pp}%</div>
     <div class="bar"><i style="width:${pp}%"></i></div>
-    ${ex?`<div style="margin-top:10px"><span class="badge">امتحان ${KIND[ex.kind]} ${SIDE[ex.side]}</span> <b>${ex.d===0?'اليوم':'بعد '+ex.d+' يوم'}</b>${moreCount}</div>`:''}</div>`;
+    ${ex ? `<div style="margin-top:10px"><span class="badge">امتحان ${esc(KIND[ex.kind] || ex.kind || '')} ${esc(SIDE[ex.side] || ex.side || '')}</span> <b>${ex.d === 0 ? 'اليوم' : 'بعد ' + ex.d + ' يوم'}</b>${moreCount}</div>` : ''}</div>`;
 }
 
 function subjectView(s){
-  const side=route.tab, p=sidePct(s.id,side);
-  const lectures=DataService.getLectures(s.id,side);
-  const hasAnyAns=lectures.some(l=>{ const st=lecStat(l); return st.c>0 || st.w>0; });
-  const shareInfo=lectures.length?`موزّعة بالتساوي على ${lectures.length} محاضرة`:'لا توجد محاضرات مضافة بعد';
+  const side = route.tab, p = sidePct(s.id, side);
+  const lectures = DataService.getLectures(s.id, side);
+  const hasAnyAns = lectures.some(l => { const st = lecStat(l); return st.c > 0 || st.w > 0; });
+  const shareInfo = lectures.length ? `موزّعة بالتساوي على ${lectures.length} محاضرة` : 'لا توجد محاضرات مضافة بعد';
 
-  const upcoming=DataService.getExamSchedules()
-    .filter(e=>e.subjectId===s.id)
-    .map(e=>({...e,d:daysLeft(e.date)}))
-    .filter(e=>e.d>=0)
-    .sort((a,b)=>a.d-b.d);
-  const examsBanner=upcoming.length?`<div class="card" style="margin-bottom:12px;padding:12px">
+  const ans = DataService.getAnswers();
+  const wrongCount = lectures.reduce((sum, l) => sum + l.questions.filter(q => ans[q.id] === false).length, 0);
+
+  const upcoming = DataService.getExamSchedules()
+    .filter(e => e.subjectId === s.id)
+    .map(e => ({ ...e, d: daysLeft(e.date) }))
+    .filter(e => e.d >= 0)
+    .sort((a, b) => a.d - b.d);
+  const examsBanner = upcoming.length ? `<div class="card" style="margin-bottom:12px;padding:12px">
     <div class="small" style="margin-bottom:6px">مواعيد امتحانات هذه المادة:</div>
-    <div class="row">${upcoming.map(ex=>`<span class="badge">${KIND[ex.kind]} ${SIDE[ex.side]}: ${ex.d===0?'اليوم':'بعد '+ex.d+' يوم'} (${ex.date})</span>`).join('')}</div>
-  </div>`:'';
+    <div class="row">${upcoming.map(ex => `<span class="badge">${esc(KIND[ex.kind] || ex.kind || '')} ${esc(SIDE[ex.side] || ex.side || '')}: ${ex.d === 0 ? 'اليوم' : 'بعد ' + ex.d + ' يوم'} (${esc(ex.date)})</span>`).join('')}</div>
+  </div>` : '';
 
-  const listHtml=lectures.length?lectures.map(l=>{
-    const id=lid(s.id,side,l.num), x=lecStat(l), pr=pc(x.c,x.n), pw=pc(x.w,x.n);
-    return `<div class="card lecture-item" id="lec-${id}"><b>${esc(l.title)}</b>
-      <div class="lec-body"><div class="small">${x.n?`${x.c} من ${x.n} سؤال (${pr}%)`:'لا توجد أسئلة بعد'}</div><div class="bar"><i style="width:${pr}%"></i></div>
+  const listHtml = lectures.length ? lectures.map(l => {
+    const id = lid(s.id, side, l.num), x = lecStat(l), pr = pc(x.c, x.n), pw = pc(x.w, x.n);
+    return `<div class="card lecture-item" id="lec-${esc(id)}"><b>${esc(l.title)}</b>
+      <div class="lec-body"><div class="small">${x.n ? `${x.c} من ${x.n} سؤال (${pr}%)` : 'لا توجد أسئلة بعد'}</div><div class="bar"><i style="width:${pr}%"></i></div>
       <div class="small">${x.w} أخطاء (${pw}%)</div><div class="bar red"><i style="width:${pw}%"></i></div></div>
-      <button type="button" class="pri" style="margin-top:6px;width:100%" data-action="start-quiz" data-sid="${s.id}" data-side="${side}" data-num="${l.num}">اختبر نفسك</button></div>`;
-  }).join(''):`<div class="card small">لم تُضف محاضرات لهذا القسم بعد.</div>`;
+      <button type="button" class="pri" style="margin-top:6px;width:100%" data-action="start-quiz" data-sid="${esc(s.id)}" data-side="${esc(side)}" data-num="${esc(l.num)}">اختبر نفسك</button></div>`;
+  }).join('') : `<div class="card small">لم تُضف محاضرات لهذا القسم بعد.</div>`;
 
-  return `${examsBanner}<div class="tabs"><button type="button" id="tab-theory" class="${side=='theory'?'on':''}" data-action="tab" data-tab="theory">الجانب النظري</button><button type="button" id="tab-practical" class="${side=='practical'?'on':''}" data-action="tab" data-tab="practical">الجانب العملي</button></div>
-  <div class="card" id="progress-${side}">
+  return `${examsBanner}<div class="tabs"><button type="button" id="tab-theory" class="${side === 'theory' ? 'on' : ''}" data-action="tab" data-tab="theory">الجانب النظري</button><button type="button" id="tab-practical" class="${side === 'practical' ? 'on' : ''}" data-action="tab" data-tab="practical">الجانب العملي</button></div>
+  <div class="card" id="progress-${esc(side)}">
     <div class="row" style="justify-content:space-between">
       <b>تقدّم ${SIDE[side]}: ${p}%</b>
-      ${hasAnyAns?`<button type="button" class="sm" data-action="reset-sec" data-sid="${s.id}" data-side="${side}">تصفير التقدّم</button>`:`<span class="small">${shareInfo}</span>`}
+      ${hasAnyAns ? `<button type="button" class="sm" data-action="reset-sec" data-sid="${esc(s.id)}" data-side="${esc(side)}">تصفير التقدّم</button>` : `<span class="small">${shareInfo}</span>`}
     </div>
     <div class="bar"><i style="width:${p}%"></i></div>
-    ${hasAnyAns?`<div class="small">${shareInfo}</div>`:''}
+    ${hasAnyAns ? `<div class="small">${shareInfo}</div>` : ''}
+    <div class="row" style="justify-content:space-between;margin-top:10px;padding-top:10px;border-top:1px solid var(--bd)">
+      <label class="check-line"><input type="checkbox" id="shuffleChk" ${shuffleMode ? 'checked' : ''}>خلط الأسئلة والخيارات</label>
+      ${wrongCount > 0 ? `<button type="button" class="sm danger" data-action="quiz-wrong" data-sid="${esc(s.id)}" data-side="${esc(side)}">اختبار في أخطائي السابقة (${wrongCount})</button>` : ''}
+    </div>
   </div>
-  <div class="lecture" id="lectures-${s.id}-${side}">${listHtml}</div>`;
+  <div class="lecture" id="lectures-${esc(s.id)}-${esc(side)}">${listHtml}</div>`;
 }
 
-function setTab(t){route.tab=t;render()}
+function setTab(t){ route.tab = t; render(); }
 
 /* ============ جدول الامتحانات الكامل ============ */
-$('#examsBtn').onclick=()=>{
-  const list=DataService.getExamSchedules()
-    .map(e=>({...e,d:daysLeft(e.date)}))
-    .filter(e=>e.d>=0)
-    .sort((a,b)=>a.d-b.d);
-  $('#examsModalBody').innerHTML=list.length?list.map(e=>`<div style="padding:10px;border-radius:12px;background:var(--card2);margin-bottom:8px">
+$('#examsBtn').onclick = () => {
+  const list = DataService.getExamSchedules()
+    .map(e => ({ ...e, d: daysLeft(e.date) }))
+    .filter(e => e.d >= 0)
+    .sort((a, b) => a.d - b.d);
+  $('#examsModalBody').innerHTML = list.length ? list.map(e => `<div style="padding:10px;border-radius:12px;background:var(--card2);margin-bottom:8px">
     <div class="row" style="justify-content:space-between">
       <b>${esc(subjName(e.subjectId))}</b>
-      <span class="badge">${e.d===0?'اليوم':'بعد '+e.d+' يوم'}</span>
+      <span class="badge">${e.d === 0 ? 'اليوم' : 'بعد ' + e.d + ' يوم'}</span>
     </div>
-    <div class="small" style="margin-top:4px">امتحان ${KIND[e.kind]} (${SIDE[e.side]}) — <span dir="ltr">${esc(e.date)}</span></div>
-  </div>`).join(''):'<p class="small">لا توجد مواعيد امتحانات قادمة حالياً.</p>';
+    <div class="small" style="margin-top:4px">امتحان ${esc(KIND[e.kind] || e.kind || '')} (${esc(SIDE[e.side] || e.side || '')}) — <span dir="ltr">${esc(e.date)}</span></div>
+  </div>`).join('') : '<p class="small">لا توجد مواعيد امتحانات قادمة حالياً.</p>';
   $('#examsModal').classList.add('open');
-  history.pushState({ p: 'exams' }, '');
+  history.pushState({ p: 'exams', sid: route.sid }, '');
 };
-$('#examsClose').onclick=()=>{
+$('#examsClose').onclick = () => {
   $('#examsModal').classList.remove('open');
   if(history.state && history.state.p === 'exams') history.back();
 };
 
-/* ============ تفويض الأحداث الآمن في الواجهة الرئيسية ============ */
-$('#view').addEventListener('click', async e => {
+/* ============ تفويض الأحداث في الواجهة الرئيسية ============ */
+$('#view').addEventListener('change', e => {
+  if(e.target && e.target.id === 'shuffleChk'){
+    shuffleMode = e.target.checked;
+    lsSetRaw(KEYS.shuffle, shuffleMode ? '1' : '0');
+  }
+});
+
+$('#view').addEventListener('click', e => {
   const card = e.target.closest('.subject-card[data-sid]');
   if(card){ openSubject(card.dataset.sid); return; }
 
@@ -592,115 +545,145 @@ $('#view').addEventListener('click', async e => {
   if(!btn) return;
   const act = btn.dataset.action;
 
-  if(act === 'copy-user'){
-    const u = Auth.current();
-    if(u) copyText(fromEmail(u.email), btn);
-  } else if(act === 'change-pass'){
-    const np = ($('#newPassIn').value || '');
-    const errEl = $('#passChangeErr'), okEl = $('#passChangeOk');
-    errEl.textContent = ''; okEl.classList.add('hide');
-    if(np.length < 6){ errEl.textContent = 'كلمة المرور يجب أن تكون 6 أحرف على الأقل'; return; }
-    const u = Auth.current();
-    if(!u) return;
-    btn.disabled = true;
-    try{
-      await u.updatePassword(np);
-      $('#newPassIn').value = '';
-      okEl.textContent = 'تم تحديث كلمة المرور بنجاح.';
-      okEl.classList.remove('hide');
-    }catch(err){
-      errEl.textContent = arabicAuthError(err);
-    }finally{ btn.disabled = false; }
-  } else if(act === 'logout'){
-    askLogout();
-  } else if(act === 'tab'){
+  if(act === 'tab'){
     setTab(btn.dataset.tab);
   } else if(act === 'reset-sec'){
     askReset(btn.dataset.sid, btn.dataset.side);
   } else if(act === 'start-quiz'){
     startQuiz(btn.dataset.sid, btn.dataset.side, Number(btn.dataset.num));
+  } else if(act === 'quiz-wrong'){
+    startWrongQuiz(btn.dataset.sid, btn.dataset.side);
   }
 });
 
 /* ============ تصفير التقدّم للقسم ============ */
-let pendingReset=null;
-function askReset(sid,side){
-  const s=SUBJECTS.find(x=>x.id===sid);
-  pendingReset={sid,side};
-  $('#resetText').textContent=`هل تريد مسح جميع إجاباتك في قسم (${SIDE[side]}) لمادة ${s.name} وإعادة النسبة إلى 0%؟`;
+let pendingReset = null;
+function askReset(sid, side){
+  const s = SUBJECTS.find(x => x.id === sid);
+  if(!s) return;
+  pendingReset = { sid, side };
+  $('#resetText').textContent = `هل تريد مسح جميع إجاباتك في قسم (${SIDE[side]}) لمادة ${s.name} وإعادة النسبة إلى 0%؟`;
   $('#resetModal').classList.add('open');
 }
-$('#resetCancel').onclick=()=>$('#resetModal').classList.remove('open');
-$('#resetConfirm').onclick=async()=>{
+$('#resetCancel').onclick = () => { pendingReset = null; $('#resetModal').classList.remove('open'); };
+$('#resetConfirm').onclick = () => {
   if(!pendingReset) return;
-  const {sid,side}=pendingReset;
+  const { sid, side } = pendingReset;
+  pendingReset = null;
   $('#resetModal').classList.remove('open');
-  await DataService.resetSectionAnswers(sid,side);
+  DataService.resetSectionAnswers(sid, side);
+  showToast('تم تصفير تقدّم هذا القسم', 2000);
   render();
 };
 
-/* ============ 4) الاختبار التفاعلي ============ */
-let Q={list:[],i:0,wrong:[],total:0,round:1};
-function startQuiz(sid,side,num){
-  const l=DataService.getLectures(sid,side).find(x=>Number(x.num)===Number(num));
+/* ============ 5) الاختبار التفاعلي مع خلط الأسئلة ومراجعة الأخطاء ============ */
+function shuffleArr(arr){
+  for(let i = arr.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function prepareQuestion(q, doShuffle){
+  if(!doShuffle || q.type !== 'mcq' || !Array.isArray(q.options)) return q;
+  const pairs = q.options.map((text, idx) => ({ text, isCorrect: idx === q.answer }));
+  shuffleArr(pairs);
+  return {
+    ...q,
+    options: pairs.map(p => p.text),
+    answer: pairs.findIndex(p => p.isCorrect)
+  };
+}
+
+function buildQuizList(rawList){
+  const list = shuffleMode ? shuffleArr([...rawList]) : [...rawList];
+  return list.map(q => prepareQuestion(q, shuffleMode));
+}
+
+let Q = { list: [], i: 0, wrong: [], total: 0, round: 1 };
+
+function startQuiz(sid, side, num){
+  const l = DataService.getLectures(sid, side).find(x => Number(x.num) === Number(num));
   $('#quiz').classList.add('open');
   history.pushState({ p: 'quiz', sid }, '');
   if(!l || !l.questions.length){
-    $('#quizBox').innerHTML=`<h3>${esc(l?l.title:'محاضرة '+num)}</h3><p style="margin:10px 0">لم تُضف أسئلة لهذه المحاضرة بعد.</p><button type="button" class="pri" data-action="close-quiz">إغلاق</button>`;
+    $('#quizBox').innerHTML = `<h3>${esc(l ? l.title : 'محاضرة ' + num)}</h3><p style="margin:10px 0">لم تُضف أسئلة لهذه المحاضرة بعد.</p><button type="button" class="pri" data-action="close-quiz">إغلاق</button>`;
     return;
   }
-  Q={list:[...l.questions],i:0,wrong:[],total:l.questions.length,round:1};
+  const prepared = buildQuizList(l.questions);
+  Q = { list: prepared, i: 0, wrong: [], total: prepared.length, round: 1 };
   showQ();
 }
+
+function startWrongQuiz(sid, side){
+  const ans = DataService.getAnswers();
+  const lectures = DataService.getLectures(sid, side);
+  const wrongRaw = [];
+  lectures.forEach(l => l.questions.forEach(q => { if(ans[q.id] === false) wrongRaw.push(q); }));
+  $('#quiz').classList.add('open');
+  history.pushState({ p: 'quiz', sid }, '');
+  if(!wrongRaw.length){
+    $('#quizBox').innerHTML = `<h3>مراجعة الأخطاء</h3><p style="margin:10px 0">لا توجد أخطاء مسجلة في هذا القسم حالياً.</p><button type="button" class="pri" data-action="close-quiz">إغلاق</button>`;
+    return;
+  }
+  const prepared = buildQuizList(wrongRaw);
+  Q = { list: prepared, i: 0, wrong: [], total: prepared.length, round: 1 };
+  showQ();
+}
+
 function closeQuiz(){
   $('#quiz').classList.remove('open');
   render();
   if(history.state && history.state.p === 'quiz') history.back();
 }
-function head(){return `<div class="row" style="justify-content:space-between"><span class="badge">${Q.round>1?'مراجعة الأخطاء':'سؤال'} ${Q.i+1}/${Q.list.length}</span><button type="button" data-action="close-quiz" aria-label="إغلاق">×</button></div>`}
+function head(){
+  return `<div class="row" style="justify-content:space-between"><span class="badge">${Q.round > 1 ? 'مراجعة الأخطاء' : 'سؤال'} ${Q.i + 1}/${Q.list.length}</span><button type="button" data-action="close-quiz" aria-label="إغلاق">×</button></div>`;
+}
 
 function showQ(){
-  if(Q.i>=Q.list.length) return endRound();
-  const q=Q.list[Q.i];
-  let b=head()+`<h3 class="question-text" style="margin:12px 0">${esc(q.q)}</h3>`;
-  if(q.type==='mcq') b+=q.options.map((o,n)=>`<button type="button" class="opt" data-action="ans-mcq" data-idx="${n}">${esc(o)}</button>`).join('');
-  if(q.type==='tf') b+=`<button type="button" class="opt" data-action="ans-tf" data-val="true">صح</button><button type="button" class="opt" data-action="ans-tf" data-val="false">خطأ</button>`;
-  if(q.type==='essay') b+=`<button type="button" class="pri" id="showAns" data-action="show-essay" style="width:100%">إظهار الجواب النموذجي</button>`;
-  $('#quizBox').innerHTML=b+'<div id="fb"></div>';
+  if(Q.i >= Q.list.length) return endRound();
+  const q = Q.list[Q.i];
+  let b = head() + `<h3 class="question-text" style="margin:12px 0">${esc(q.q)}</h3>`;
+  if(q.type === 'mcq' && Array.isArray(q.options)) b += q.options.map((o, n) => `<button type="button" class="opt" data-action="ans-mcq" data-idx="${n}">${esc(o)}</button>`).join('');
+  if(q.type === 'tf') b += `<button type="button" class="opt" data-action="ans-tf" data-val="true">صح</button><button type="button" class="opt" data-action="ans-tf" data-val="false">خطأ</button>`;
+  if(q.type === 'essay') b += `<button type="button" class="pri" id="showAns" data-action="show-essay" style="width:100%">إظهار الجواب النموذجي</button>`;
+  $('#quizBox').innerHTML = b + '<div id="fb"></div>';
 }
 
 function record(ok){
-  const q=Q.list[Q.i];
-  DataService.saveAnswer(q.id,ok);
+  const q = Q.list[Q.i];
+  DataService.saveAnswer(q.id, ok);
   if(!ok) Q.wrong.push(q);
 }
 function answer(a){
-  const q=Q.list[Q.i], ok=a===q.answer;
-  document.querySelectorAll('.opt').forEach((el,n)=>{
-    el.disabled=true;
-    const v=q.type==='mcq'?n:(n===0);
-    if(v===q.answer) el.classList.add('right');
-    else if(v===a) el.classList.add('wrong');
+  const q = Q.list[Q.i], ok = a === q.answer;
+  document.querySelectorAll('.opt').forEach((el, n) => {
+    el.disabled = true;
+    const v = q.type === 'mcq' ? n : (n === 0);
+    if(v === q.answer) el.classList.add('right');
+    else if(v === a) el.classList.add('wrong');
   });
   record(ok);
-  $('#fb').innerHTML=`<div class="exp"><b>${ok?IC.check+'إجابة صحيحة':IC.x+'إجابة خاطئة'}</b><br>${esc(q.exp||'')}</div><button type="button" class="pri" style="width:100%;margin-top:12px" data-action="next-q">التالي</button>`;
+  $('#fb').innerHTML = `<div class="exp"><b>${ok ? IC.check + 'إجابة صحيحة' : IC.x + 'إجابة خاطئة'}</b><br>${esc(q.exp || '')}</div><button type="button" class="pri" style="width:100%;margin-top:12px" data-action="next-q">التالي</button>`;
 }
 function showEssay(){
-  const q=Q.list[Q.i]; $('#showAns').remove();
-  $('#fb').innerHTML=`<div class="exp"><b>الجواب النموذجي:</b><br>${esc(q.answer)}${q.exp?'<br><span class="small">'+esc(q.exp)+'</span>':''}</div>
+  const q = Q.list[Q.i];
+  $('#showAns').remove();
+  $('#fb').innerHTML = `<div class="exp"><b>الجواب النموذجي:</b><br>${esc(q.answer)}${q.exp ? '<br><span class="small">' + esc(q.exp) + '</span>' : ''}</div>
   <div class="row" style="margin-top:12px"><button type="button" class="pri" style="flex:1" data-action="self-eval" data-ok="true">أجبت صح</button><button type="button" style="flex:1" data-action="self-eval" data-ok="false">أحتاج مراجعة</button></div>`;
 }
-function selfEval(ok){record(ok);Q.i++;showQ()}
+function selfEval(ok){ record(ok); Q.i++; showQ(); }
 function endRound(){
   if(Q.wrong.length){
-    $('#quizBox').innerHTML=`<h3>أخطأت في ${Q.wrong.length} سؤال</h3><p style="margin:10px 0">لنعد طرح الأسئلة التي أخطأت بها لتثبيت المعلومة.</p>
+    $('#quizBox').innerHTML = `<h3>أخطأت في ${Q.wrong.length} سؤال</h3><p style="margin:10px 0">لنعد طرح الأسئلة التي أخطأت بها لتثبيت المعلومة.</p>
     <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
       <button type="button" class="pri" style="width:100%" data-action="retry-wrong">إعادة الأسئلة الخاطئة</button>
       <button type="button" style="width:100%" data-action="close-quiz">إعادتها لاحقاً بعد مراجعة المادة</button>
     </div>`;
     return;
   }
-  $('#quizBox').innerHTML=`<h3>أحسنت</h3><p style="margin:10px 0">أنهيت الاختبار (${Q.total} أسئلة) وأتقنت جميع الأسئلة${Q.round>1?' بعد المراجعة':''}.</p><button type="button" class="pri" style="width:100%" data-action="close-quiz">إغلاق</button>`;
+  $('#quizBox').innerHTML = `<h3>أحسنت</h3><p style="margin:10px 0">أنهيت الاختبار (${Q.total} أسئلة) وأتقنت جميع الأسئلة${Q.round > 1 ? ' بعد المراجعة' : ''}.</p><button type="button" class="pri" style="width:100%" data-action="close-quiz">إغلاق</button>`;
 }
 
 $('#quizBox').addEventListener('click', e => {
@@ -713,92 +696,28 @@ $('#quizBox').addEventListener('click', e => {
   else if(act === 'show-essay') showEssay();
   else if(act === 'next-q'){ Q.i++; showQ(); }
   else if(act === 'self-eval') selfEval(btn.dataset.ok === 'true');
-  else if(act === 'retry-wrong'){ Q.list = Q.wrong; Q.wrong = []; Q.i = 0; Q.round++; showQ(); }
-});
-
-/* ============ 5) الدخول والإنشاء والثيم ============ */
-function setPassVisible(vis){
-  const inp = $('#inPass'), btn = $('#togglePass');
-  inp.type = vis ? 'text' : 'password';
-  btn.innerHTML = vis ? IC.eye : IC.eyeOff;
-  btn.setAttribute('aria-label', vis ? 'إخفاء كلمة السر' : 'إظهار كلمة السر');
-  btn.title = vis ? 'إخفاء كلمة السر' : 'إظهار كلمة السر';
-}
-$('#togglePass').onclick = () => setPassVisible($('#inPass').type === 'password');
-setPassVisible(false);
-
-let mode='login';
-function setMode(m){
-  mode=m; $('#tabLogin').classList.toggle('on',m=='login'); $('#tabSignup').classList.toggle('on',m=='signup');
-  $('#authNote').classList.toggle('hide',m=='login');
-  $('#inPass').setAttribute('autocomplete', m=='login' ? 'current-password' : 'new-password');
-  $('#authBtn').textContent=m=='login'?'دخول':'إنشاء الحساب'; $('#authErr').textContent='';
-  setPassVisible(false);
-}
-$('#tabLogin').onclick=()=>setMode('login'); $('#tabSignup').onclick=()=>setMode('signup');
-
-$('#authForm').onsubmit=async(e)=>{
-  e.preventDefault();
-  const u=$('#inUser').value.trim().replace(/^@+/,'').toLowerCase(), p=$('#inPass').value;
-  const btn=$('#authBtn');
-  try{
-    if(!/^[a-z0-9_.]{3,20}$/.test(u)) throw new Error('المعرف: حروف إنجليزية وأرقام فقط (3-20)');
-    if(p.length<6) throw new Error('كلمة السر 6 أحرف على الأقل');
-    btn.disabled=true; $('#authErr').textContent='';
-    if(mode=='signup') await Auth.signUp(u,p);
-    else await Auth.signIn(u,p);
-  }catch(e){ $('#authErr').textContent=e.message; }
-  finally{ btn.disabled=false; }
-};
-$('#accountBtn').onclick=openAccount;
-$('#backBtn').onclick=()=>{
-  if(history.state && (history.state.p === 'subject' || history.state.p === 'account')) history.back();
-  else { route={page:'home',sid:null,tab:'theory'}; render(); }
-};
-function setTheme(t){document.documentElement.dataset.theme=t;$('#themeBtn').innerHTML=t=='dark'?IC.moon:IC.sun;try{localStorage.setItem('bio_theme',t)}catch(e){}}
-$('#themeBtn').onclick=()=>setTheme(document.documentElement.dataset.theme=='dark'?'light':'dark');
-$('#inUser').oninput=e=>{e.target.value=e.target.value.replace(/^@+/,'')};
-
-setTheme((()=>{try{return localStorage.getItem('bio_theme')}catch(e){}})()||'dark');
-
-auth.onAuthStateChanged(async user => {
-  $('#loader').classList.add('hide');
-  if(user){
-    if(user.email === ADMIN_EMAIL){
-      await Auth.signOut();
-      return;
-    }
-    try{
-      const uDoc = await db.collection('users').doc(user.uid).get();
-      if(!uDoc.exists){
-        await Auth.signOut();
-        $('#authErr').textContent = 'تم حذف هذا الحساب أو نقل بياناته من قبل الإدارة، يرجى الدخول بحسابك الجديد.';
-        return;
-      }
-    }catch(e){}
-
-    route = {page:'home',sid:null,tab:'theory'};
-    $('#auth').classList.add('hide');
-    $('#app').classList.remove('hide');
-    render();
-    initHistory();
-    await startCloudSync(user.uid);
-    render();
-  } else {
-    stopListeners();
-    State.lectures = [];
-    State.questions = [];
-    State.exams = [];
-    State.answers = {};
-    route = {page:'home',sid:null,tab:'theory'};
-    $('#view').innerHTML = '';
-    $('#inUser').value = '';
-    $('#inPass').value = '';
-    setPassVisible(false);
-    $('#app').classList.add('hide');
-    $('#auth').classList.remove('hide');
+  else if(act === 'retry-wrong'){
+    Q.list = shuffleMode ? shuffleArr([...Q.wrong]).map(q => prepareQuestion(q, true)) : Q.wrong;
+    Q.wrong = []; Q.i = 0; Q.round++; showQ();
   }
 });
+
+/* ============ 6) الثيم والتشغيل ============ */
+$('#backBtn').onclick = () => {
+  if(history.state && history.state.p === 'subject') history.back();
+  else { route = { page: 'home', sid: null, tab: 'theory' }; render(); }
+};
+function setTheme(t){
+  document.documentElement.dataset.theme = t;
+  $('#themeBtn').innerHTML = t === 'dark' ? IC.moon : IC.sun;
+  lsSetRaw(KEYS.theme, t);
+}
+$('#themeBtn').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+
+setTheme(lsGetRaw(KEYS.theme, 'dark') || 'dark');
+render();
+initHistory();
+startCloudSync();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
