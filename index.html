@@ -127,7 +127,7 @@ body.modal-open main {
   padding-top: calc(18px + var(--hdr-h, 64px));
 }
 
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 button {
   cursor: pointer;
   border: 0;
@@ -163,8 +163,28 @@ button:disabled { opacity: .6; cursor: not-allowed; }
   border-radius: 12px;
   background: var(--card2);
   border: 1px solid var(--bd);
+  flex-shrink: 0;
 }
 .icon-btn .ic { margin: 0; }
+
+/* زر تحسين الموقع بجانب الشمس والقمر */
+.feedback-btn {
+  height: 38px;
+  padding: 0 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 12px;
+  background: var(--strip-bg);
+  border: 1px solid var(--strip-bd);
+  color: var(--ac);
+  font-size: .8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.feedback-btn .ic { margin: 0; width: 16px; height: 16px; }
+.feedback-btn:active { transform: scale(0.97); }
 
 header {
   position: sticky;
@@ -183,9 +203,31 @@ header {
   align-items: center;
   justify-content: space-between;
   padding: 12px 16px;
-  gap: 10px;
+  gap: 8px;
 }
-header h1 { font-size: 1.08rem; font-weight: 600; }
+.header-title {
+  min-width: 0;
+  flex: 1;
+  flex-wrap: nowrap;
+}
+.header-actions {
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+header h1 {
+  font-size: 1.06rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+@media (max-width: 390px) {
+  .header-inner { padding: 11px 12px; }
+  .feedback-btn { padding: 0 9px; font-size: .74rem; }
+  header h1 { font-size: .95rem; }
+}
 main { max-width: 900px; margin: auto; padding: 18px 16px 32px; }
 
 .grid { display: grid; gap: 14px; grid-template-columns: 1fr; }
@@ -553,6 +595,7 @@ button.danger .btn-count {
   overscroll-behavior: contain;
 }
 .modal-bg.open { display: flex; }
+#feedbackConfirmModal { z-index: 25; }
 .qbox {
   background: var(--card);
   border-radius: 20px;
@@ -566,6 +609,45 @@ button.danger .btn-count {
   overscroll-behavior: contain;
   border: 1px solid var(--bd);
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+}
+.fb-textarea {
+  width: 100%;
+  min-height: 132px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--card2);
+  border: 1.5px solid var(--bd);
+  color: var(--tx);
+  resize: vertical;
+  line-height: 1.6;
+  font-size: .95rem;
+}
+.fb-textarea:focus {
+  outline: none;
+  border-color: var(--ac);
+}
+.fb-meta {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: .78rem;
+  color: var(--mu);
+}
+.fb-preview {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--card2);
+  border: 1px solid var(--bd);
+  border-right: 4px solid var(--ac);
+  font-size: .9rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 180px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 .opt {
   display: block;
@@ -605,7 +687,8 @@ button.danger .btn-count {
   pointer-events: none;
   transition: opacity .25s, transform .25s;
   z-index: 50;
-  white-space: nowrap;
+  max-width: calc(100vw - 24px);
+  text-align: center;
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
@@ -640,6 +723,11 @@ button:focus-visible, .subject-card:focus-visible {
   .section-strip button.sm:not(.danger):hover {
     border-color: var(--ac);
   }
+  .feedback-btn:hover {
+    background: var(--ac);
+    color: var(--on-ac);
+    border-color: transparent;
+  }
   button.pri:not(:disabled):hover { opacity: .92; }
   .choice-row-btn:not(:disabled):hover { border-color: var(--ac); }
   button.danger:not(:disabled):hover { opacity: .92; }
@@ -652,11 +740,12 @@ button:focus-visible, .subject-card:focus-visible {
 <div id="app">
   <header>
     <div class="header-inner">
-      <div class="row">
+      <div class="row header-title">
         <button id="backBtn" class="icon-btn hide" title="رجوع" aria-label="رجوع"></button>
         <h1 id="title">المواد الدراسية</h1>
       </div>
-      <div class="row">
+      <div class="row header-actions">
+        <button type="button" id="feedbackBtn" class="feedback-btn" title="تحسين الموقع" aria-label="تحسين الموقع"></button>
         <button id="themeBtn" class="icon-btn" title="تبديل الوضع" aria-label="تبديل الوضع"></button>
       </div>
     </div>
@@ -677,10 +766,43 @@ button:focus-visible, .subject-card:focus-visible {
   </div>
 </div>
 
+<!-- نافذة تحسين الموقع -->
+<div id="feedbackModal" class="modal-bg">
+  <div class="qbox" style="max-width:480px">
+    <div class="row" style="justify-content:space-between;flex-wrap:nowrap">
+      <h3 style="font-weight:600">تحسين الموقع</h3>
+      <button type="button" class="icon-btn" id="fbCloseBtn" aria-label="إغلاق"></button>
+    </div>
+    <p class="small" style="margin:10px 0 12px;line-height:1.65">اعط فكرتك لتحسين الموقع. (الرسالة ترسل الى صاحب الموقع بشكل مجهول)</p>
+    <textarea id="fbText" class="fb-textarea" maxlength="1000" placeholder="اكتب فكرتك، ميزة تتمنى إضافتها، أو أي مشكلة واجهتك أثناء استخدام الموقع (مثل: خطأ في سؤال، اقتراح تصميم، فكرة جديدة)..."></textarea>
+    <div class="fb-meta">
+      <span id="fbErr" class="err"></span>
+      <span id="fbCount" dir="ltr" style="flex-shrink:0">0 / 1000</span>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button type="button" class="pri" id="fbSendBtn" style="flex:1">إرسال</button>
+      <button type="button" id="fbCancelBtn" style="flex:1">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<!-- نافذة تأكيد إرسال رسالة تحسين الموقع -->
+<div id="feedbackConfirmModal" class="modal-bg">
+  <div class="qbox" style="max-width:420px">
+    <h3 style="font-weight:600">تأكيد الإرسال</h3>
+    <p class="small" style="margin-top:8px">هل أنت متأكد من إرسال هذه الرسالة إلى صاحب الموقع بشكل مجهول؟</p>
+    <div class="fb-preview" id="fbPreview"></div>
+    <div class="row" style="margin-top:14px">
+      <button type="button" class="pri" id="fbConfirmSend" style="flex:1">تأكيد الإرسال</button>
+      <button type="button" id="fbConfirmCancel" style="flex:1">إلغاء</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script>
-/* ============ 1) تهيئة Firebase للقراءة فقط ============ */
+/* ============ 1) تهيئة Firebase ============ */
 const firebaseConfig = {
   apiKey: "AIzaSyD8E6NztkoRrspcCCD89PFt8LAWCFptBhM",
   authDomain: "colege100.firebaseapp.com",
@@ -700,7 +822,8 @@ const KEYS = {
   theme: 'bio_theme',
   route: 'bio_route_v1',
   scroll: 'bio_scroll_v1',
-  quiz: 'bio_quiz_v1'
+  quiz: 'bio_quiz_v1',
+  fbLast: 'bio_fb_last_v1'
 };
 
 function lsGetRaw(key, fallback = null){
@@ -873,10 +996,13 @@ const IC = {
   moon: svg('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
   sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>'),
   book: svg('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>'),
-  flask: svg('<path d="M9 3h6M10 3v6.5L4.8 18.2A2 2 0 0 0 6.5 21h11a2 2 0 0 0 1.7-2.8L14 9.5V3"/><path d="M7.5 15h9"/>')
+  flask: svg('<path d="M9 3h6M10 3v6.5L4.8 18.2A2 2 0 0 0 6.5 21h11a2 2 0 0 0 1.7-2.8L14 9.5V3"/><path d="M7.5 15h9"/>'),
+  bulb: svg('<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.7.6 1 1.4 1 2.3h6c0-.9.3-1.7 1-2.3A7 7 0 0 0 12 2z"/>')
 };
 
 $('#backBtn').innerHTML = IC.back;
+$('#feedbackBtn').innerHTML = IC.bulb + '<span>تحسين الموقع</span>';
+$('#fbCloseBtn').innerHTML = IC.x;
 
 function formatLecturesCount(n){
   if(n <= 0) return 'انتهى الإمتحان';
@@ -907,7 +1033,7 @@ function formatQuestions(n){
 }
 
 let toastTimer = null;
-function showToast(msg, ms = 2500){
+function showToast(msg, ms = 2600){
   const el = $('#toast');
   el.textContent = msg;
   el.classList.add('show');
@@ -951,6 +1077,8 @@ document.addEventListener('touchmove', (e) => {
     e.preventDefault();
     return;
   }
+  const inner = el.closest('.fb-textarea, .fb-preview');
+  if(inner && inner.scrollHeight > inner.clientHeight) return;
   if(qbox.scrollHeight <= qbox.clientHeight){
     e.preventDefault();
   }
@@ -1013,7 +1141,6 @@ window.addEventListener('pagehide', () => {
 const lid = (sid, side, num) => `${sid}-${side[0]}${num}`;
 const pc = (x, n) => n ? Math.round(x / n * 100) : 0;
 
-/* يحسب الصحيحة فقط والخاطئة فقط للأسئلة المعتمدة */
 const lecStat = l => {
   const a = DataService.getAnswers();
   let c = 0, w = 0;
@@ -1024,7 +1151,6 @@ const lecStat = l => {
   return { n: l.questions.length, c, w };
 };
 
-/* يفرز الأسئلة حسب النوع لعرض أزرار مستقلة */
 const lecByType = l => {
   const a = DataService.getAnswers();
   const map = {};
@@ -1122,6 +1248,17 @@ function openSubject(id){
 }
 
 window.addEventListener('popstate', (e) => {
+  if($('#feedbackConfirmModal').classList.contains('open')){
+    $('#feedbackConfirmModal').classList.remove('open');
+    syncScrollLock();
+    safePushState({ p: route.page, sid: route.sid, tab: route.tab });
+    return;
+  }
+  if($('#feedbackModal').classList.contains('open')){
+    closeFeedbackModal();
+    safePushState({ p: route.page, sid: route.sid, tab: route.tab });
+    return;
+  }
   if($('#resetModal').classList.contains('open')){
     pendingReset = null;
     $('#resetModal').classList.remove('open');
@@ -1339,6 +1476,90 @@ $('#resetConfirm').onclick = () => {
   showToast('تم تصفير إجابات هذا القسم', 2000);
   render();
   syncScrollLock();
+};
+
+/* ============ نافذة تحسين الموقع (رسالة مجهولة) ============ */
+const FB_COOLDOWN_MS = 30000;
+let pendingFbText = '';
+
+function openFeedbackModal(){
+  $('#fbErr').textContent = '';
+  $('#fbCount').textContent = `${$('#fbText').value.length} / 1000`;
+  $('#feedbackModal').classList.add('open');
+  syncScrollLock();
+}
+
+function closeFeedbackModal(){
+  $('#feedbackConfirmModal').classList.remove('open');
+  $('#feedbackModal').classList.remove('open');
+  $('#fbErr').textContent = '';
+  pendingFbText = '';
+  syncScrollLock();
+}
+
+$('#feedbackBtn').onclick = openFeedbackModal;
+$('#fbCloseBtn').onclick = closeFeedbackModal;
+$('#fbCancelBtn').onclick = closeFeedbackModal;
+$('#fbText').oninput = () => {
+  $('#fbErr').textContent = '';
+  $('#fbCount').textContent = `${$('#fbText').value.length} / 1000`;
+};
+
+$('#fbSendBtn').onclick = () => {
+  const text = $('#fbText').value.trim();
+  const errEl = $('#fbErr');
+  errEl.textContent = '';
+  if(Array.from(text).length < 3){
+    errEl.textContent = 'اكتب فكرتك أولاً (3 أحرف على الأقل)';
+    return;
+  }
+  const lastSent = Number(lsGetRaw(KEYS.fbLast, '0')) || 0;
+  const remain = Math.ceil((FB_COOLDOWN_MS - (Date.now() - lastSent)) / 1000);
+  if(remain > 0){
+    errEl.textContent = `يرجى الانتظار ${remain} ثانية قبل إرسال رسالة أخرى`;
+    return;
+  }
+  pendingFbText = text;
+  $('#fbPreview').textContent = text;
+  $('#feedbackConfirmModal').classList.add('open');
+  syncScrollLock();
+};
+
+$('#fbConfirmCancel').onclick = () => {
+  $('#feedbackConfirmModal').classList.remove('open');
+  syncScrollLock();
+};
+
+$('#fbConfirmSend').onclick = async () => {
+  if(!pendingFbText) return;
+  const okBtn = $('#fbConfirmSend');
+  const cancelBtn = $('#fbConfirmCancel');
+  okBtn.disabled = true;
+  cancelBtn.disabled = true;
+  okBtn.textContent = 'جاري الإرسال...';
+  try{
+    await db.collection('feedback_messages').add({
+      text: pendingFbText,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      read: false
+    });
+    lsSetRaw(KEYS.fbLast, String(Date.now()));
+    $('#fbText').value = '';
+    $('#fbCount').textContent = '0 / 1000';
+    closeFeedbackModal();
+    showToast('تم إرسال فكرتك بشكل مجهول، شكراً لمساهمتك!', 3500);
+  }catch(e){
+    console.error('Feedback error:', e);
+    $('#feedbackConfirmModal').classList.remove('open');
+    $('#fbErr').textContent = (e && e.code === 'permission-denied')
+      ? 'تعذر الإرسال: تأكد من تحديث قواعد أمان Firestore لمجموعة feedback_messages.'
+      : 'تعذر الإرسال حالياً، تحقق من اتصالك بالإنترنت وحاول مرة أخرى.';
+    syncScrollLock();
+  }finally{
+    okBtn.disabled = false;
+    cancelBtn.disabled = false;
+    okBtn.textContent = 'تأكيد الإرسال';
+  }
 };
 
 /* ============ 5) الاختبار التفاعلي المفصول حسب النوع ومراجعة الأخطاء ============ */
