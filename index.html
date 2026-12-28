@@ -95,6 +95,12 @@
 }
 
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+
+/* إلغاء سحبة التحديث (Pull-to-refresh) داخل التطبيق */
+html, body {
+  overscroll-behavior-y: none;
+}
+
 body {
   font-family: "Readex Pro", system-ui, "Segoe UI", Tahoma, sans-serif;
   background: var(--bg);
@@ -766,7 +772,7 @@ button:focus-visible, .subject-card:focus-visible {
   </div>
 </div>
 
-<!-- نافذة تحسين الموقع -->
+<!-- نافذة تحسين الموقع (بدون زر إلغاء، مع بقاء زر × للإغلاق) -->
 <div id="feedbackModal" class="modal-bg">
   <div class="qbox" style="max-width:480px">
     <div class="row" style="justify-content:space-between;flex-wrap:nowrap">
@@ -780,13 +786,12 @@ button:focus-visible, .subject-card:focus-visible {
       <span id="fbCount" dir="ltr" style="flex-shrink:0">0 / 1000</span>
     </div>
     <div class="row" style="margin-top:14px">
-      <button type="button" class="pri" id="fbSendBtn" style="flex:1">إرسال</button>
-      <button type="button" id="fbCancelBtn" style="flex:1">إلغاء</button>
+      <button type="button" class="pri" id="fbSendBtn" style="width:100%">إرسال</button>
     </div>
   </div>
 </div>
 
-<!-- نافذة تأكيد إرسال رسالة تحسين الموقع -->
+<!-- نافذة تأكيد إرسال رسالة تحسين الموقع (يبقى فيها زر تأكيد الإرسال وزر إلغاء) -->
 <div id="feedbackConfirmModal" class="modal-bg">
   <div class="qbox" style="max-width:420px">
     <h3 style="font-weight:600">تأكيد الإرسال</h3>
@@ -872,10 +877,10 @@ function loadLocalArray(key){
 const SUBJECTS = [
   {id:'virology',     name:'فايروسات',          icon:'🦠', bg:'rgba(16,185,129,0.14)', bd:'rgba(16,185,129,0.28)'},
   {id:'physiology',   name:'فسلجة حيوان',        icon:'🫀', bg:'rgba(239,68,68,0.13)',  bd:'rgba(239,68,68,0.26)'},
-  {id:'molecular',    name:'البايلوجي الجزيئي',  icon:'🧬', bg:'rgba(139,92,246,0.14)', bd:'rgba(139,92,246,0.28)'},
   {id:'bacteria',     name:'بكتيريا مرضية',      icon:'🧫', bg:'rgba(14,165,233,0.14)', bd:'rgba(14,165,233,0.28)'},
   {id:'parasitology', name:'طفيليات طبية',      icon:'🔬', bg:'rgba(245,158,11,0.14)', bd:'rgba(245,158,11,0.28)'},
-  {id:'fermentation', name:'تقنيات التخمر',      icon:'⚗️', bg:'rgba(20,184,166,0.14)', bd:'rgba(20,184,166,0.28)'}
+  {id:'fermentation', name:'تقنيات التخمر',      icon:'⚗️', bg:'rgba(20,184,166,0.14)', bd:'rgba(20,184,166,0.28)'},
+  {id:'molecular',    name:'البايلوجي الجزيئي',  icon:'🧬', bg:'rgba(139,92,246,0.14)', bd:'rgba(139,92,246,0.28)'}
 ];
 
 const TYPE_META = {
@@ -1005,7 +1010,7 @@ $('#feedbackBtn').innerHTML = IC.bulb + '<span>تحسين الموقع</span>';
 $('#fbCloseBtn').innerHTML = IC.x;
 
 function formatLecturesCount(n){
-  if(n <= 0) return 'انتهى الإمتحان';
+  if(n <= 0) return 'انتهى الامتحان';
   if(n === 1) return 'محاضرة واحدة';
   if(n === 2) return 'محاضرتان';
   if(n >= 3 && n <= 10) return `${n} محاضرات`;
@@ -1332,7 +1337,7 @@ function subjectView(s){
   const hasPractical = practicalLectures.length > 0;
 
   if(!hasTheory && !hasPractical){
-    return `<div class="card small" style="text-align:center;padding:32px 16px">لم تُضف محاضرات لهذه المادة بعد.</div>`;
+    return `<div class="card small" style="text-align:center;padding:32px 16px">انتهى الامتحان.</div>`;
   }
 
   let side = route.tab;
@@ -1499,7 +1504,6 @@ function closeFeedbackModal(){
 
 $('#feedbackBtn').onclick = openFeedbackModal;
 $('#fbCloseBtn').onclick = closeFeedbackModal;
-$('#fbCancelBtn').onclick = closeFeedbackModal;
 $('#fbText').oninput = () => {
   $('#fbErr').textContent = '';
   $('#fbCount').textContent = `${$('#fbText').value.length} / 1000`;
