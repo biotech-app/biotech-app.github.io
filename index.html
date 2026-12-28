@@ -41,13 +41,10 @@
   --mu: #8fa6c2;
   --ac: #22c3d6;
   --on-ac: #04202a;
-  --tf-bg: rgba(34, 195, 214, 0.12);
-  --tf-bd: rgba(34, 195, 214, 0.34);
-  --tf-tx: #7be3ef;
-  --tf-pill: rgba(34, 195, 214, 0.22);
   --ok: #2ecc8f;
   --on-ok: #04202a;
   --bad: #ef5b6b;
+  --bad-soft: rgba(239, 91, 107, 0.16);
   --bd: rgba(143, 166, 194, 0.22);
   --bd-strong: rgba(143, 166, 194, 0.34);
   --lec-bd: rgba(34, 195, 214, 0.28);
@@ -67,13 +64,10 @@
   --mu: #526b87;
   --ac: #0a7e91;
   --on-ac: #ffffff;
-  --tf-bg: #e7f4f7;
-  --tf-bd: #8ec7d2;
-  --tf-tx: #076070;
-  --tf-pill: rgba(10, 126, 145, 0.14);
   --ok: #108a5a;
   --on-ok: #ffffff;
   --bad: #d63b4c;
+  --bad-soft: rgba(214, 59, 76, 0.12);
   --bd: #cfdde9;
   --bd-strong: #b4c8da;
   --lec-bd: #b9d1de;
@@ -100,22 +94,17 @@ button {
   padding: 9px 16px;
   background: var(--card2);
   color: var(--tx);
-  transition: background .18s, transform .15s, box-shadow .18s, opacity .18s;
+  transition: background .18s, transform .15s, box-shadow .18s, opacity .18s, border-color .18s;
 }
 button.pri {
   background: var(--ac);
   color: var(--on-ac);
   font-weight: 600;
 }
-button.tf-btn {
-  background: var(--tf-bg);
-  color: var(--tf-tx);
-  border: 1px solid var(--tf-bd);
-}
 button.essay-btn {
   background: var(--card2);
   color: var(--tx);
-  border: 1px solid var(--bd-strong);
+  border: 1.5px solid var(--bd-strong);
 }
 button.danger {
   background: var(--bad);
@@ -292,7 +281,13 @@ main { max-width: 900px; margin: auto; padding: 18px 16px 32px; }
 }
 .lecture-item.is-empty b { color: var(--mu); font-weight: 500; }
 .lec-main { flex: 1; min-width: 0; }
-.lec-main b { display: block; font-size: 1rem; font-weight: 600; }
+.lec-main b { font-size: 1rem; font-weight: 600; }
+.lec-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .lec-body { margin-top: 10px; }
 
 .lec-actions {
@@ -302,42 +297,31 @@ main { max-width: 900px; margin: auto; padding: 18px 16px 32px; }
   width: 100%;
 }
 .lec-btn {
-  flex: 1 1 130px;
+  flex: 1 1 120px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 9px 12px;
+  gap: 10px;
+  padding: 11px 16px;
   text-align: right;
   line-height: 1.25;
 }
 .lec-btn:active { transform: scale(0.98); }
-.lec-btn-text {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  min-width: 0;
-}
 .lec-btn-title {
-  font-size: .9rem;
+  font-size: .95rem;
   font-weight: 700;
   white-space: nowrap;
-}
-.lec-btn-sub {
-  font-size: .72rem;
-  font-weight: 400;
-  opacity: .84;
-  white-space: nowrap;
+  letter-spacing: .01em;
 }
 .btn-count {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 28px;
+  min-width: 30px;
   height: 24px;
-  padding: 0 8px;
+  padding: 0 9px;
   border-radius: 99px;
-  font-size: .76rem;
+  font-size: .78rem;
   font-weight: 600;
   flex-shrink: 0;
   direction: ltr;
@@ -349,9 +333,9 @@ button.pri .btn-count {
 [data-theme=light] button.pri .btn-count {
   background: rgba(255, 255, 255, 0.24);
 }
-button.tf-btn .btn-count {
-  background: var(--tf-pill);
-  color: var(--tf-tx);
+button.danger .btn-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
 }
 button.essay-btn .btn-count {
   background: var(--bd-strong);
@@ -369,6 +353,36 @@ button.essay-btn .btn-count {
   width: 100%;
   padding: 12px 16px;
 }
+.choice-row-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--card2);
+  border: 1.5px solid var(--bd);
+  border-radius: 12px;
+  color: var(--tx);
+  font-weight: 600;
+  text-align: right;
+}
+.choice-row-btn:active { transform: scale(0.985); }
+.wrong-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 99px;
+  background: var(--bad-soft);
+  color: var(--bad);
+  font-size: .78rem;
+  font-weight: 600;
+  flex-shrink: 0;
+  direction: ltr;
+}
 
 .bar-label {
   display: flex;
@@ -380,7 +394,7 @@ button.essay-btn .btn-count {
 }
 .bar { height: 8px; border-radius: 99px; background: var(--card2); overflow: hidden; }
 .bar > i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--ac), var(--ok)); transition: width .4s ease; }
-.bar.red > i { background: var(--bad); opacity: .82; }
+.bar.red > i { background: var(--bad); opacity: .85; }
 
 .empty-badge {
   display: inline-flex;
@@ -405,7 +419,7 @@ button.essay-btn .btn-count {
   }
   .lec-actions {
     flex-direction: column;
-    width: 215px;
+    width: 180px;
     flex-shrink: 0;
   }
   .lec-btn {
@@ -518,9 +532,8 @@ button:focus-visible, .subject-card:focus-visible {
     box-shadow: var(--shadow-hov);
   }
   button.pri:not(:disabled):hover { opacity: .92; }
-  button.tf-btn:not(:disabled):hover { background: rgba(34, 195, 214, 0.19); }
-  [data-theme=light] button.tf-btn:not(:disabled):hover { background: #d9eef3; }
   button.essay-btn:not(:disabled):hover { border-color: var(--ac); }
+  .choice-row-btn:not(:disabled):hover { border-color: var(--ac); }
   button.danger:not(:disabled):hover { opacity: .92; }
   .opt:not(:disabled):hover { border-color: var(--ac); }
 }
@@ -617,9 +630,9 @@ const SUBJECTS = [
 ];
 
 const TYPE_META = {
-  mcq:   { title: 'MCQ',   sub: 'اختيار من متعدد', short: 'MCQ',   cls: 'pri' },
-  tf:    { title: 'T/F',   sub: 'صح أو خطأ',       short: 'T/F',   cls: 'tf-btn' },
-  essay: { title: 'مقالي', sub: 'أسئلة شرح',       short: 'مقالي', cls: 'essay-btn' }
+  mcq:   { title: 'MCQ',   short: 'MCQ',   cls: 'pri',       ltr: true },
+  tf:    { title: 'T/F',   short: 'T/F',   cls: 'pri',       ltr: true },
+  essay: { title: 'مقالي', short: 'مقالي', cls: 'essay-btn', ltr: false }
 };
 const TYPE_ORDER = ['mcq', 'tf', 'essay'];
 
@@ -743,12 +756,19 @@ function formatLecturesCount(n){
   if(n >= 3 && n <= 10) return `${n} محاضرات`;
   return `${n} محاضرة`;
 }
+function formatCorrect(c){
+  if(c === 0) return 'لا توجد إجابات صحيحة';
+  if(c === 1) return 'إجابة صحيحة واحدة';
+  if(c === 2) return 'إجابتان صحيحتان';
+  if(c >= 3 && c <= 10) return `${c} إجابات صحيحة`;
+  return `${c} إجابة صحيحة`;
+}
 function formatWrong(w){
-  if(w === 0) return 'لا توجد أخطاء';
-  if(w === 1) return 'خطأ واحد';
-  if(w === 2) return 'خطآن';
-  if(w >= 3 && w <= 10) return `${w} أخطاء`;
-  return `${w} خطأ`;
+  if(w === 0) return 'لا توجد إجابات خاطئة';
+  if(w === 1) return 'إجابة خاطئة واحدة';
+  if(w === 2) return 'إجابتان خاطئتان';
+  if(w >= 3 && w <= 10) return `${w} إجابات خاطئة`;
+  return `${w} إجابة خاطئة`;
 }
 function formatQuestions(n){
   if(n === 1) return 'سؤال واحد';
@@ -770,7 +790,7 @@ let route = { page: 'home', sid: null, tab: 'theory' };
 const lid = (sid, side, num) => `${sid}-${side[0]}${num}`;
 const pc = (x, n) => n ? Math.round(x / n * 100) : 0;
 
-/* يحسب التقدّم والأخطاء لجميع أنواع الأسئلة مجتمعة */
+/* يحسب الصحيحة فقط والخاطئة فقط لجميع أنواع الأسئلة */
 const lecStat = l => {
   const a = DataService.getAnswers();
   let c = 0, w = 0;
@@ -968,12 +988,10 @@ function subjectView(s){
     const byType = lecByType(l);
     const typeBtns = TYPE_ORDER.filter(t => byType[t].n > 0).map(t => {
       const m = TYPE_META[t], st = byType[t];
-      const badge = st.c > 0 ? `${st.c}/${st.n}` : `${st.n}`;
+      const hasAnswered = (st.c + st.w) > 0;
+      const badge = hasAnswered ? `${st.c}/${st.n}` : `${st.n}`;
       return `<button type="button" class="${m.cls} lec-btn" data-action="start-quiz" data-sid="${esc(s.id)}" data-side="${esc(side)}" data-num="${esc(l.num)}" data-type="${t}">
-        <span class="lec-btn-text">
-          <span class="lec-btn-title">${m.title}</span>
-          <span class="lec-btn-sub">${m.sub}</span>
-        </span>
+        <span class="lec-btn-title"${m.ltr ? ' dir="ltr"' : ''}>${m.title}</span>
         <span class="btn-count">${badge}</span>
       </button>`;
     }).join('');
@@ -982,9 +1000,12 @@ function subjectView(s){
 
     return `<div class="card lecture-item" id="lec-${esc(id)}">
       <div class="lec-main">
-        <b>${esc(l.title)}</b>
+        <div class="lec-head">
+          <b>${esc(l.title)}</b>
+          <span class="meta-pill">${esc(formatQuestions(x.n))}</span>
+        </div>
         <div class="lec-body">
-          <div class="bar-label"><span>${x.c} من ${x.n} سؤال</span><span>${pr}%</span></div>
+          <div class="bar-label"><span>${formatCorrect(x.c)}</span><span>${pr}%</span></div>
           <div class="bar"><i style="width:${pr}%"></i></div>
           <div class="bar-label" style="margin-top:8px"><span>${formatWrong(x.w)}</span><span>${pw}%</span></div>
           <div class="bar red"><i style="width:${pw}%"></i></div>
@@ -1040,12 +1061,14 @@ $('#resetConfirm').onclick = () => {
 };
 
 /* ============ 5) الاختبار التفاعلي المفصول حسب النوع ومراجعة الأخطاء ============ */
-let Q = { list: [], i: 0, wrong: [], total: 0, round: 1, type: 'mcq', mode: 'lecture' };
+let Q = { list: [], i: 0, wrong: [], total: 0, round: 1, type: 'mcq', mode: 'lecture', scopeLabel: '' };
 
 function startQuiz(sid, side, num, type){
   const l = DataService.getLectures(sid, side).find(x => Number(x.num) === Number(num));
-  $('#quiz').classList.add('open');
-  history.pushState({ p: 'quiz', sid }, '');
+  if(!$('#quiz').classList.contains('open')){
+    $('#quiz').classList.add('open');
+    history.pushState({ p: 'quiz', sid }, '');
+  }
 
   const allQs = l ? l.questions : [];
   const filtered = (type && type !== 'all') ? allQs.filter(q => qType(q) === type) : [...allQs];
@@ -1056,74 +1079,148 @@ function startQuiz(sid, side, num, type){
     $('#quizBox').innerHTML = `<h3 style="font-weight:600">${esc(heading)}</h3><p style="margin:10px 0;color:var(--mu)">لا توجد أسئلة من هذا النوع حالياً.</p><button type="button" class="pri" data-action="close-quiz">إغلاق</button>`;
     return;
   }
-  Q = { list: filtered, i: 0, wrong: [], total: filtered.length, round: 1, type: type || 'all', mode: 'lecture' };
+  Q = { list: filtered, i: 0, wrong: [], total: filtered.length, round: 1, type: type || 'all', mode: 'lecture', scopeLabel: '' };
   showQ();
 }
 
-function getWrongByType(sid, side){
+function getWrongLectures(sid, side){
   const ans = DataService.getAnswers();
-  const lectures = DataService.getLectures(sid, side);
-  const groups = { all: [] };
+  return DataService.getLectures(sid, side)
+    .map(l => ({
+      id: l.id,
+      num: l.num,
+      title: l.title,
+      wrongQs: l.questions.filter(q => ans[q.id] === false)
+    }))
+    .filter(l => l.wrongQs.length > 0);
+}
+
+function groupByType(questions){
+  const groups = { all: [...questions] };
   TYPE_ORDER.forEach(t => { groups[t] = []; });
-  lectures.forEach(l => l.questions.forEach(q => {
-    if(ans[q.id] === false){
-      groups.all.push(q);
-      const t = qType(q);
-      if(groups[t]) groups[t].push(q);
-    }
-  }));
+  questions.forEach(q => {
+    const t = qType(q);
+    if(groups[t]) groups[t].push(q);
+  });
   return groups;
 }
 
 function openWrongQuiz(sid, side){
-  const groups = getWrongByType(sid, side);
-  $('#quiz').classList.add('open');
-  history.pushState({ p: 'quiz', sid }, '');
+  const wrongLectures = getWrongLectures(sid, side);
+  if(!$('#quiz').classList.contains('open')){
+    $('#quiz').classList.add('open');
+    history.pushState({ p: 'quiz', sid }, '');
+  }
 
-  if(!groups.all.length){
+  if(!wrongLectures.length){
     $('#quizBox').innerHTML = `<h3 style="font-weight:600">مراجعة الأخطاء</h3><p style="margin:10px 0;color:var(--mu)">لا توجد أخطاء مسجلة في هذا القسم حالياً.</p><button type="button" class="pri" data-action="close-quiz">إغلاق</button>`;
     return;
   }
 
-  const available = TYPE_ORDER.filter(t => groups[t].length > 0);
-  if(available.length === 1){
-    startWrongQuizByType(sid, side, available[0], groups);
-    return;
-  }
-  if(!available.length){
-    startWrongQuizByType(sid, side, 'all', groups);
+  if(wrongLectures.length === 1){
+    selectWrongScope(sid, side, wrongLectures[0].id);
     return;
   }
 
-  const choices = available.map(t => {
-    const m = TYPE_META[t];
-    return `<button type="button" class="${m.cls} lec-btn" data-action="start-wrong-type" data-sid="${esc(sid)}" data-side="${esc(side)}" data-type="${t}">
-      <span class="lec-btn-text">
-        <span class="lec-btn-title">${m.title}</span>
-        <span class="lec-btn-sub">${m.sub}</span>
-      </span>
-      <span class="btn-count">${groups[t].length}</span>
-    </button>`;
-  }).join('');
+  const totalWrong = wrongLectures.reduce((sum, l) => sum + l.wrongQs.length, 0);
+  const lecChoices = wrongLectures.map(l => `
+    <button type="button" class="choice-row-btn" data-action="pick-wrong-lec" data-sid="${esc(sid)}" data-side="${esc(side)}" data-lid="${esc(l.id)}">
+      <span>${esc(l.title)}</span>
+      <span class="wrong-pill">${l.wrongQs.length}</span>
+    </button>
+  `).join('');
 
   $('#quizBox').innerHTML = `
     <div class="row" style="justify-content:space-between">
       <h3 style="font-weight:600">مراجعة أخطائي السابقة</h3>
       <button type="button" class="icon-btn" data-action="close-quiz" aria-label="إغلاق">${IC.x}</button>
     </div>
-    <p class="small" style="margin-top:8px">اختر نوع الأسئلة التي تريد مراجعة أخطائها:</p>
-    <div class="type-choice-list">${choices}</div>
+    <p class="small" style="margin-top:8px">اختر المحاضرة التي تريد مراجعة أخطائها:</p>
+    <div class="type-choice-list">
+      ${lecChoices}
+      <button type="button" class="danger lec-btn" data-action="pick-wrong-lec" data-sid="${esc(sid)}" data-side="${esc(side)}" data-lid="all">
+        <span class="lec-btn-title">جميع المحاضرات</span>
+        <span class="btn-count">${totalWrong}</span>
+      </button>
+    </div>
   `;
 }
 
-function startWrongQuizByType(sid, side, type, cachedGroups){
-  const groups = cachedGroups || getWrongByType(sid, side);
+function selectWrongScope(sid, side, lecKey){
+  const wrongLectures = getWrongLectures(sid, side);
+  const hasMultiLectures = wrongLectures.length > 1;
+  let questions = [];
+  let scopeLabel = '';
+
+  if(lecKey === 'all'){
+    questions = wrongLectures.flatMap(l => l.wrongQs);
+    scopeLabel = 'جميع المحاضرات';
+  } else {
+    const lec = wrongLectures.find(l => String(l.id) === String(lecKey));
+    if(!lec){
+      $('#quizBox').innerHTML = `<h3 style="font-weight:600">مراجعة الأخطاء</h3><p style="margin:10px 0;color:var(--mu)">لا توجد أخطاء مسجلة في هذه المحاضرة حالياً.</p><button type="button" class="pri" data-action="close-quiz">إغلاق</button>`;
+      return;
+    }
+    questions = lec.wrongQs;
+    scopeLabel = lec.title;
+  }
+
+  const groups = groupByType(questions);
+  const available = TYPE_ORDER.filter(t => groups[t].length > 0);
+  if(available.length === 1){
+    startWrongQuiz(sid, side, lecKey, available[0], scopeLabel, groups);
+    return;
+  }
+  if(!available.length){
+    startWrongQuiz(sid, side, lecKey, 'all', scopeLabel, groups);
+    return;
+  }
+
+  const choices = available.map(t => {
+    const m = TYPE_META[t];
+    return `<button type="button" class="${m.cls} lec-btn" data-action="start-wrong-type" data-sid="${esc(sid)}" data-side="${esc(side)}" data-lid="${esc(lecKey)}" data-type="${t}">
+      <span class="lec-btn-title"${m.ltr ? ' dir="ltr"' : ''}>${m.title}</span>
+      <span class="btn-count">${groups[t].length}</span>
+    </button>`;
+  }).join('');
+
+  const backToLecsHtml = hasMultiLectures
+    ? `<button type="button" style="width:100%;margin-top:10px" data-action="back-wrong-lectures" data-sid="${esc(sid)}" data-side="${esc(side)}">رجوع لاختيار المحاضرة</button>`
+    : '';
+
+  $('#quizBox').innerHTML = `
+    <div class="row" style="justify-content:space-between">
+      <h3 style="font-weight:600">أخطاء ${esc(scopeLabel)}</h3>
+      <button type="button" class="icon-btn" data-action="close-quiz" aria-label="إغلاق">${IC.x}</button>
+    </div>
+    <p class="small" style="margin-top:8px">اختر نوع الأسئلة التي تريد مراجعة أخطائها:</p>
+    <div class="type-choice-list">${choices}</div>
+    ${backToLecsHtml}
+  `;
+}
+
+function startWrongQuiz(sid, side, lecKey, type, cachedLabel, cachedGroups){
+  let groups = cachedGroups;
+  let scopeLabel = cachedLabel || '';
+
+  if(!groups){
+    const wrongLectures = getWrongLectures(sid, side);
+    if(lecKey === 'all'){
+      groups = groupByType(wrongLectures.flatMap(l => l.wrongQs));
+      scopeLabel = 'جميع المحاضرات';
+    } else {
+      const lec = wrongLectures.find(l => String(l.id) === String(lecKey));
+      groups = groupByType(lec ? lec.wrongQs : []);
+      scopeLabel = lec ? lec.title : '';
+    }
+  }
+
   const list = type === 'all' ? groups.all : (groups[type] || []);
   if(!list.length){
     $('#quizBox').innerHTML = `<h3 style="font-weight:600">مراجعة الأخطاء</h3><p style="margin:10px 0;color:var(--mu)">لا توجد أخطاء من هذا النوع حالياً.</p><button type="button" class="pri" data-action="close-quiz">إغلاق</button>`;
     return;
   }
-  Q = { list: [...list], i: 0, wrong: [], total: list.length, round: 1, type, mode: 'wrong' };
+  Q = { list: [...list], i: 0, wrong: [], total: list.length, round: 1, type, mode: 'wrong', scopeLabel };
   showQ();
 }
 
@@ -1136,11 +1233,16 @@ function head(){
   const m = TYPE_META[Q.type];
   const tLabel = m ? m.short : '';
   let title = '';
-  if(Q.round > 1) title = tLabel ? `مراجعة أخطاء ${tLabel}` : 'مراجعة الأخطاء';
-  else if(Q.mode === 'wrong') title = tLabel ? `أخطاء ${tLabel}` : 'مراجعة الأخطاء';
-  else title = tLabel ? `${tLabel} · سؤال` : 'سؤال';
+  if(Q.round > 1){
+    title = tLabel ? `مراجعة أخطاء ${tLabel}` : 'مراجعة الأخطاء';
+  } else if(Q.mode === 'wrong'){
+    const scope = Q.scopeLabel ? `${Q.scopeLabel} · ` : '';
+    title = tLabel ? `أخطاء ${scope}${tLabel}` : `أخطاء ${Q.scopeLabel || 'المراجعة'}`;
+  } else {
+    title = tLabel ? `${tLabel} · سؤال` : 'سؤال';
+  }
 
-  return `<div class="row" style="justify-content:space-between"><span class="badge">${title} <span dir="ltr">${Q.i + 1}/${Q.list.length}</span></span><button type="button" class="icon-btn" data-action="close-quiz" aria-label="إغلاق">${IC.x}</button></div>`;
+  return `<div class="row" style="justify-content:space-between"><span class="badge">${esc(title)} <span dir="ltr">${Q.i + 1}/${Q.list.length}</span></span><button type="button" class="icon-btn" data-action="close-quiz" aria-label="إغلاق">${IC.x}</button></div>`;
 }
 
 function showQ(){
@@ -1195,7 +1297,9 @@ $('#quizBox').addEventListener('click', e => {
   if(!btn) return;
   const act = btn.dataset.action;
   if(act === 'close-quiz') closeQuiz();
-  else if(act === 'start-wrong-type') startWrongQuizByType(btn.dataset.sid, btn.dataset.side, btn.dataset.type);
+  else if(act === 'back-wrong-lectures') openWrongQuiz(btn.dataset.sid, btn.dataset.side);
+  else if(act === 'pick-wrong-lec') selectWrongScope(btn.dataset.sid, btn.dataset.side, btn.dataset.lid);
+  else if(act === 'start-wrong-type') startWrongQuiz(btn.dataset.sid, btn.dataset.side, btn.dataset.lid, btn.dataset.type);
   else if(act === 'ans-mcq') answer(Number(btn.dataset.idx));
   else if(act === 'ans-tf') answer(btn.dataset.val === 'true');
   else if(act === 'show-essay') showEssay();
