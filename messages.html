@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>رسائل المنصة</title>
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png">
+<link rel="shortcut icon" type="image/png" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="manifest" href="./manifest-messages.json">
+<meta name="theme-color" content="#0a1628">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script>try{var t=localStorage.getItem('bio_theme');if(t){document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#0a1628':'#eaf1f7');}}catch(e){}</script>
+<style>
+#loader::before {
+  content: "";
+  display: block;
+  width: 34px;
+  height: 34px;
+  margin: 0 auto 14px;
+  border: 3px solid var(--bd);
+  border-top-color: var(--ac);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+:root {
+  --bg: #0a1628;
+  --hdr: rgba(18, 35, 64, 0.9);
+  --card: #122340;
+  --card2: #1a3052;
+  --tx: #e8f1fa;
+  --mu: #8fa6c2;
+  --ac: #22c3d6;
+  --on-ac: #04202a;
+  --ok: #2ecc8f;
+  --ok-soft: rgba(46, 204, 143, 0.14);
+  --bad: #ef5b6b;
+  --warn: #f5b942;
+  --warn-soft: rgba(245, 185, 66, 0.14);
+  --bd: rgba(143, 166, 194, 0.24);
+  --unread-bg: linear-gradient(135deg, rgba(34, 195, 214, 0.10), rgba(18, 35, 64, 0.95));
+  --shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+}
+[data-theme=light] {
+  --bg: #eaf1f7;
+  --hdr: rgba(255, 255, 255, 0.92);
+  --card: #ffffff;
+  --card2: #e3ecf5;
+  --tx: #0e2238;
+  --mu: #526b87;
+  --ac: #0a7e91;
+  --on-ac: #ffffff;
+  --ok: #108a5a;
+  --ok-soft: rgba(16, 138, 90, 0.12);
+  --bad: #d63b4c;
+  --warn: #b7791f;
+  --warn-soft: rgba(183, 121, 31, 0.12);
+  --bd: #cfdde9;
+  --unread-bg: linear-gradient(135deg, rgba(10, 126, 145, 0.08), #ffffff);
+  --shadow: 0 2px 10px rgba(14, 34, 56, 0.07);
+}
+
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+body {
+  font-family: "Readex Pro", system-ui, "Segoe UI", Tahoma, sans-serif;
+  background: var(--bg);
+  color: var(--tx);
+  min-height: 100vh;
+  line-height: 1.65;
+}
+html.modal-open, body.modal-open { overflow: hidden; overscroll-behavior: none; }
+body.modal-open {
+  position: fixed;
+  top: var(--scroll-lock-y, 0px);
+  left: 0;
+  right: 0;
+  width: 100%;
+}
+
+button, input { font: inherit; color: inherit; }
+button {
+  cursor: pointer;
+  border: 0;
+  border-radius: 11px;
+  padding: 8px 14px;
+  background: var(--card2);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: center;
+  transition: opacity .15s, transform .15s, border-color .15s, background .15s;
+}
+button:active { transform: scale(0.97); }
+button.pri { background: var(--ac); color: var(--on-ac); font-weight: 700; }
+button.ok-btn { background: var(--ok-soft); color: var(--ok); border: 1px solid rgba(46, 204, 143, 0.35); font-weight: 600; }
+button.danger { background: var(--bad); color: #fff; font-weight: 500; }
+button.sm { padding: 6px 11px; font-size: .82rem; border-radius: 9px; }
+button:disabled { opacity: .6; cursor: not-allowed; }
+.icon-btn {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 11px;
+  background: var(--card2);
+  border: 1px solid var(--bd);
+  flex-shrink: 0;
+}
+.icon-btn .ic { margin: 0; }
+
+header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--hdr);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--bd);
+}
+.header-inner {
+  max-width: 860px;
+  margin: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  gap: 10px;
+}
+header h1 { font-size: 1.06rem; font-weight: 600; white-space: nowrap; }
+.unread-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 99px;
+  background: var(--ac);
+  color: var(--on-ac);
+  font-size: .76rem;
+  font-weight: 700;
+}
+
+main { max-width: 860px; margin: auto; padding: 16px 16px 36px; }
+.card {
+  background: var(--card);
+  border: 1px solid var(--bd);
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow);
+}
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+label { display: block; font-size: .88rem; margin: 8px 0 4px; color: var(--mu); }
+input {
+  background: var(--card2);
+  border: 1px solid var(--bd);
+  border-radius: 10px;
+  padding: 10px 12px;
+  width: 100%;
+}
+input:focus { outline: none; border-color: var(--ac); }
+
+.notif-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.notif-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: .85rem;
+  font-weight: 600;
+}
+.status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--mu);
+  flex-shrink: 0;
+}
+.status-dot.on { background: var(--ok); box-shadow: 0 0 0 4px var(--ok-soft); }
+.status-dot.warn { background: var(--warn); box-shadow: 0 0 0 4px var(--warn-soft); }
+.status-dot.off { background: var(--bad); }
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--card2);
+  border: 1px solid var(--bd);
+  border-radius: 12px;
+  margin-bottom: 10px;
+}
+.tabs button {
+  flex: 1;
+  padding: 8px 10px;
+  background: transparent;
+  color: var(--mu);
+  font-size: .86rem;
+  border-radius: 9px;
+}
+.tabs button.on {
+  background: var(--ac);
+  color: var(--on-ac);
+  font-weight: 700;
+}
+
+/* بطاقة الرسالة */
+.msg-card {
+  background: var(--card);
+  border: 1px solid var(--bd);
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 12px;
+  box-shadow: var(--shadow);
+  transition: border-color .25s, box-shadow .25s, transform .2s;
+}
+.msg-card.unread {
+  background: var(--unread-bg);
+  border-color: rgba(34, 195, 214, 0.42);
+  border-right: 4px solid var(--ac);
+}
+.msg-card.highlight {
+  border-color: var(--ok);
+  box-shadow: 0 0 0 3px var(--ok-soft), var(--shadow);
+}
+.msg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px;
+  border-radius: 99px;
+  background: var(--card2);
+  color: var(--mu);
+  font-size: .76rem;
+  font-weight: 600;
+}
+.badge.new { background: var(--ac); color: var(--on-ac); }
+.msg-time { font-size: .78rem; color: var(--mu); }
+.msg-text {
+  font-size: .97rem;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  word-break: break-word;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.12);
+  border: 1px solid var(--bd);
+}
+[data-theme=light] .msg-text { background: #f4f8fc; }
+.msg-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+/* إشعار منبثق علوي مشابه لتليجرام / واتساب */
+.notif-banner {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-150%);
+  width: min(460px, calc(100vw - 24px));
+  background: var(--card);
+  border: 1.5px solid var(--ac);
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+  z-index: 60;
+  cursor: pointer;
+  transition: transform .32s cubic-bezier(.22, 1, .36, 1), opacity .25s;
+  opacity: 0;
+  pointer-events: none;
+}
+.notif-banner.show {
+  transform: translateX(-50%) translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+.notif-av {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--ac);
+  color: var(--on-ac);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.notif-body-wrap { flex: 1; min-width: 0; }
+.notif-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.notif-title { font-size: .9rem; font-weight: 700; }
+.notif-time { font-size: .74rem; color: var(--ac); font-weight: 600; flex-shrink: 0; }
+.notif-text {
+  font-size: .84rem;
+  color: var(--mu);
+  margin-top: 2px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+.notif-close {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 8px;
+  background: var(--card2);
+  flex-shrink: 0;
+}
+
+.hide { display: none !important; }
+.small { font-size: .83rem; color: var(--mu); }
+.err { color: var(--bad); min-height: 1.5em; margin-top: 6px; font-size: .88rem; }
+#auth { max-width: 420px; margin: 9vh auto; padding: 16px; }
+#loader { text-align: center; margin-top: 22vh; color: var(--mu); }
+.ic { flex: none; }
+
+.modal-bg {
+  position: fixed;
+  inset: 0;
+  background: rgba(3, 10, 20, 0.78);
+  backdrop-filter: blur(4px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  z-index: 30;
+  overscroll-behavior: contain;
+}
+.modal-bg.open { display: flex; }
+
+.toast {
+  position: fixed;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%) translateY(16px);
+  background: var(--card);
+  color: var(--tx);
+  border: 1px solid var(--bd);
+  padding: 9px 18px;
+  border-radius: 99px;
+  font-size: .86rem;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s, transform .25s;
+  z-index: 70;
+  white-space: nowrap;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+@media (hover: hover) {
+  button.pri:not(:disabled):hover { opacity: .92; }
+  button.danger:not(:disabled):hover { opacity: .92; }
+  .msg-card:hover { border-color: var(--ac); }
+}
+</style>
+</head>
+<body>
+
+<div id="loader">جاري التحقق من صلاحية المدير...</div>
+
+<!-- شاشة الدخول بنفس رمز لوحة المدير -->
+<div id="auth" class="hide">
+  <div class="card">
+    <h2 style="text-align:center;font-weight:700">رسائل المنصة</h2>
+    <p class="small" style="text-align:center;margin-top:4px">صندوق اقتراحات تحسين منصة التقانة الأحيائية</p>
+    <label for="inUser">المعرف (Username)</label>
+    <input id="inUser" dir="ltr" autocapitalize="none" autocomplete="off" placeholder="admin">
+    <label for="inPass">كلمة السر</label>
+    <input id="inPass" type="password" dir="ltr">
+    <div class="err" id="authErr"></div>
+    <button class="pri" id="loginBtn" style="width:100%">دخول</button>
+  </div>
+</div>
+
+<!-- واجهة صندوق الرسائل -->
+<div id="app" class="hide">
+  <header>
+    <div class="header-inner">
+      <div class="row" style="flex-wrap:nowrap">
+        <h1>رسائل المنصة</h1>
+        <span class="unread-pill hide" id="unreadBadge">0</span>
+      </div>
+      <div class="row" style="flex-wrap:nowrap;gap:6px">
+        <button id="soundBtn" class="icon-btn" title="الصوت" aria-label="تبديل صوت الإشعارات"></button>
+        <button id="themeBtn" class="icon-btn" title="تبديل الوضع" aria-label="تبديل الوضع"></button>
+        <button id="logoutBtn" class="icon-btn" title="خروج" aria-label="خروج"></button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- بطاقة إعداد الإشعارات وتثبيت الـ PWA -->
+    <div class="card notif-card">
+      <div class="row" style="justify-content:space-between">
+        <div class="notif-status" id="notifStatus">
+          <span class="status-dot" id="notifDot"></span>
+          <span id="notifStatusText">الإشعارات غير مفعّلة</span>
+        </div>
+        <div class="row">
+          <button type="button" class="pri sm hide" id="enableNotifBtn">تفعيل الإشعارات والصوت</button>
+          <button type="button" class="sm" id="testNotifBtn">تجربة الإشعار</button>
+          <button type="button" class="ok-btn sm hide" id="installBtn">تثبيت التطبيق</button>
+        </div>
+      </div>
+      <p class="small" id="notifHint">تصلك الإشعارات مع الصوت ومعاينة جزء من الرسالة فوراً طالما التطبيق مفتوح أو يعمل بالخلفية.</p>
+    </div>
+
+    <!-- التصفية والبحث -->
+    <div class="card">
+      <div class="tabs">
+        <button type="button" class="on" data-filter="all" id="tab-all">الكل (0)</button>
+        <button type="button" data-filter="unread" id="tab-unread">غير مقروءة (0)</button>
+        <button type="button" data-filter="read" id="tab-read">مقروءة (0)</button>
+      </div>
+      <div class="row">
+        <input id="searchInput" placeholder="ابحث داخل الرسائل..." style="flex:1;min-width:180px">
+        <button type="button" class="ok-btn sm hide" id="markAllBtn">تحديد الكل كمقروء</button>
+      </div>
+    </div>
+
+    <div id="mList"></div>
+  </main>
+</div>
+
+<!-- إشعار منبثق علوي داخل الصفحة (يشبه تليجرام/واتساب) -->
+<div id="notifBanner" class="notif-banner" role="alert">
+  <div class="notif-av" id="notifAv"></div>
+  <div class="notif-body-wrap">
+    <div class="notif-top">
+      <span class="notif-title" id="notifTitle">رسالة تحسين جديدة</span>
+      <span class="notif-time" id="notifTime">الآن</span>
+    </div>
+    <div class="notif-text" id="notifBody"></div>
+  </div>
+  <button type="button" class="notif-close" id="notifCloseBtn" aria-label="إغلاق الإشعار"></button>
+</div>
+
+<!-- نافذة تأكيد الحذف -->
+<div id="modal" class="modal-bg">
+  <div class="card" style="max-width:390px;width:100%;margin:0">
+    <h3 style="font-weight:600">حذف الرسالة</h3>
+    <p class="small" style="margin:10px 0 14px">هل تريد حذف هذه الرسالة نهائياً؟ لا يمكن التراجع بعد الحذف.</p>
+    <div class="row">
+      <button type="button" class="danger" id="modalOk" style="flex:1">تأكيد الحذف</button>
+      <button type="button" id="modalNo" style="flex:1">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ============ 1) تهيئة Firebase بنسخة مستقلة للرسائل ============ */
+const firebaseConfig = {
+  apiKey: "AIzaSyD8E6NztkoRrspcCCD89PFt8LAWCFptBhM",
+  authDomain: "colege100.firebaseapp.com",
+  projectId: "colege100",
+  storageBucket: "colege100.firebasestorage.app",
+  messagingSenderId: "286664324995",
+  appId: "1:286664324995:web:c7eb3fcac8a3410d5c68b6"
+};
+const msgApp = firebase.initializeApp(firebaseConfig, "messagesApp");
+const auth = msgApp.auth();
+const db = msgApp.firestore();
+
+const ADMIN_EMAIL = 'admin@colege100.app';
+const toAdminEmail = u => u.includes('@') ? u.toLowerCase() : (u.toLowerCase() + '@colege100.app');
+
+const $ = s => document.querySelector(s);
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const svg = d => `<svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const IC = {
+  moon: svg('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
+  sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>'),
+  out: svg('<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>'),
+  volOn: svg('<path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>'),
+  volOff: svg('<path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M23 9l-6 6M17 9l6 6"/>'),
+  check: svg('<path d="M5 12l5 5 9-10"/>'),
+  copy: svg('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'),
+  trash: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
+  bell: svg('<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>'),
+  x: svg('<path d="M6 6l12 12M18 6L6 18"/>')
+};
+
+const SOUND_KEY = 'bio_msg_sound_v1';
+let soundOn = (() => { try { return localStorage.getItem(SOUND_KEY) !== '0'; } catch(e){ return true; } })();
+let audioCtx = null;
+let Messages = [];
+let currentFilter = 'all';
+let unsubMessages = null;
+let hasInitialSnapshot = false;
+const knownIds = new Set();
+let pendingDeleteId = null;
+let lockedScrollY = 0;
+let bannerTimer = null;
+let bannerMsgId = '';
+let toastTimer = null;
+let deferredInstallPrompt = null;
+
+/* ============ 2) الصوت والإشعارات الفورية ============ */
+function ensureAudio(){
+  try{
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return null;
+    if(!audioCtx) audioCtx = new AC();
+    if(audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{});
+    return audioCtx;
+  }catch(e){ return null; }
+}
+document.addEventListener('pointerdown', () => ensureAudio(), { once: true, passive: true });
+
+function playChime(){
+  if(!soundOn) return;
+  const ctx = ensureAudio();
+  if(!ctx) return;
+  try{
+    const now = ctx.currentTime;
+    const notes = [
+      { freq: 659.25, start: 0,    dur: 0.18, gain: 0.16 },
+      { freq: 987.77, start: 0.11, dur: 0.34, gain: 0.18 }
+    ];
+    notes.forEach(n => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(n.freq, now + n.start);
+      g.gain.setValueAtTime(0.0001, now + n.start);
+      g.gain.exponentialRampToValueAtTime(n.gain, now + n.start + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + n.start + n.dur);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now + n.start);
+      osc.stop(now + n.start + n.dur + 0.02);
+    });
+  }catch(e){}
+}
+
+function makePreview(text, max = 95){
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  return clean.length > max ? clean.slice(0, max) + '…' : clean;
+}
+
+function showInAppBanner(title, body, msgId){
+  bannerMsgId = msgId || '';
+  $('#notifTitle').textContent = title;
+  $('#notifBody').textContent = body;
+  $('#notifTime').textContent = 'الآن';
+  const el = $('#notifBanner');
+  el.classList.add('show');
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => el.classList.remove('show'), 6500);
+}
+
+$('#notifCloseBtn').onclick = (e) => {
+  e.stopPropagation();
+  $('#notifBanner').classList.remove('show');
+};
+$('#notifBanner').onclick = () => {
+  $('#notifBanner').classList.remove('show');
+  if(bannerMsgId) focusMessage(bannerMsgId);
+};
+
+async function sendSystemNotification(title, body, msgId){
+  if(!('Notification' in window) || Notification.permission !== 'granted') return;
+  const options = {
+    body,
+    icon: './icon-192.png',
+    badge: './icon-192.png',
+    vibrate: [160, 70, 200],
+    tag: msgId ? ('fb-' + msgId) : ('fb-test-' + Date.now()),
+    renotify: true,
+    dir: 'rtl',
+    lang: 'ar',
+    data: { url: './messages.html', msgId: msgId || '' }
+  };
+  try{
+    if('serviceWorker' in navigator){
+      const reg = await navigator.serviceWorker.ready;
+      if(reg && reg.showNotification){
+        await reg.showNotification(title, options);
+        return;
+      }
+    }
+    const n = new Notification(title, options);
+    n.onclick = () => {
+      window.focus();
+      if(msgId) focusMessage(msgId);
+      n.close();
+    };
+  }catch(e){
+    console.warn('Notification error:', e);
+  }
+}
+
+function triggerAlert(title, rawText, msgId){
+  const preview = makePreview(rawText, 95);
+  playChime();
+  if(navigator.vibrate) try{ navigator.vibrate([140, 60, 180]); }catch(e){}
+  showInAppBanner(title, preview, msgId);
+  sendSystemNotification(title, preview, msgId);
+}
+
+function updateNotifUI(){
+  const dot = $('#notifDot');
+  const txt = $('#notifStatusText');
+  const btn = $('#enableNotifBtn');
+  const hint = $('#notifHint');
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+
+  if(!('Notification' in window)){
+    dot.className = 'status-dot warn';
+    txt.textContent = 'إشعارات النظام غير مدعومة بهذا المتصفح';
+    btn.classList.add('hide');
+    hint.textContent = isIOS && !isStandalone
+      ? 'على الآيفون: ثبّت هذه الصفحة على الشاشة الرئيسية أولاً (مشاركة ← إضافة إلى الشاشة الرئيسية) لتفعيل الإشعارات.'
+      : 'سيبقى التنبيه الداخلي والصوت يعملان طالما الصفحة مفتوحة.';
+    return;
+  }
+
+  const p = Notification.permission;
+  if(p === 'granted'){
+    dot.className = 'status-dot on';
+    txt.textContent = soundOn ? 'الإشعارات والصوت مفعّلان' : 'الإشعارات مفعّلة (الصوت مكتوم)';
+    btn.classList.add('hide');
+    hint.textContent = 'تصلك الإشعارات الفورية مع معاينة جزء من الرسالة طالما التطبيق مفتوح أو يعمل بالخلفية.';
+  } else if(p === 'denied'){
+    dot.className = 'status-dot off';
+    txt.textContent = 'الإشعارات محظورة من المتصفح';
+    btn.classList.add('hide');
+    hint.textContent = 'لإعادة تفعيلها: افتح إعدادات الموقع بالمتصفح أو التطبيق وغيّر الإشعارات إلى «سماح».';
+  } else {
+    dot.className = 'status-dot warn';
+    txt.textContent = 'اضغط لتفعيل الإشعارات والصوت';
+    btn.classList.remove('hide');
+    hint.textContent = 'بعد التفعيل سيصلك صوت وإشعار بمعاينة جزء من كل رسالة جديدة فوراً.';
+  }
+}
+
+$('#enableNotifBtn').onclick = async () => {
+  ensureAudio();
+  if(!('Notification' in window)) return;
+  try{
+    const res = await Notification.requestPermission();
+    updateNotifUI();
+    if(res === 'granted'){
+      triggerAlert('تم تفعيل الإشعارات', 'ستصلك رسائل واقتراحات تحسين الموقع هنا بهذا الشكل فور وصولها.', '');
+    } else if(res === 'denied'){
+      showToast('تم رفض إذن الإشعارات');
+    }
+  }catch(e){
+    showToast('تعذر طلب إذن الإشعارات');
+  }
+};
+
+$('#testNotifBtn').onclick = () => {
+  ensureAudio();
+  triggerAlert('رسالة تحسين جديدة (تجربة)', 'مثال: أتمنى إضافة خيار لتكبير حجم الخط داخل صفحة الأسئلة حتى تصير القراءة أسهل على الموبايل.', '');
+};
+
+function updateSoundBtn(){
+  $('#soundBtn').innerHTML = soundOn ? IC.volOn : IC.volOff;
+  $('#soundBtn').title = soundOn ? 'كتم الصوت' : 'تفعيل الصوت';
+  updateNotifUI();
+}
+$('#soundBtn').onclick = () => {
+  soundOn = !soundOn;
+  try{ localStorage.setItem(SOUND_KEY, soundOn ? '1' : '0'); }catch(e){}
+  updateSoundBtn();
+  if(soundOn){ ensureAudio(); playChime(); showToast('تم تفعيل صوت الإشعارات'); }
+  else showToast('تم كتم صوت الإشعارات');
+};
+
+/* زر تثبيت تطبيق الـ PWA */
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  $('#installBtn').classList.remove('hide');
+});
+$('#installBtn').onclick = async () => {
+  if(!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  await deferredInstallPrompt.userChoice;
+  deferredInstallPrompt = null;
+  $('#installBtn').classList.add('hide');
+};
+window.addEventListener('appinstalled', () => {
+  $('#installBtn').classList.add('hide');
+  showToast('تم تثبيت تطبيق الرسائل بنجاح!');
+});
+
+/* ============ 3) أدوات العرض والوقت ============ */
+function showToast(msg, ms = 2500){
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+function getMs(ts){
+  if(!ts) return 0;
+  if(typeof ts.toMillis === 'function') return ts.toMillis();
+  if(typeof ts === 'number') return ts;
+  return 0;
+}
+
+function formatRelative(ms){
+  if(!ms) return 'الآن';
+  const diff = Math.floor((Date.now() - ms) / 1000);
+  if(diff < 45) return 'الآن';
+  if(diff < 3600) return `قبل ${Math.max(1, Math.floor(diff / 60))} د`;
+  if(diff < 86400) return `قبل ${Math.floor(diff / 3600)} س`;
+  const days = Math.floor(diff / 86400);
+  if(days === 1) return 'أمس';
+  if(days < 7) return `قبل ${days} أيام`;
+  return formatExact(ms);
+}
+
+function formatExact(ms){
+  if(!ms) return '';
+  try{
+    return new Intl.DateTimeFormat('ar-IQ', {
+      numberingSystem: 'latn',
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    }).format(new Date(ms));
+  }catch(e){
+    return new Date(ms).toLocaleString();
+  }
+}
+
+function updateUnreadBadge(count){
+  const badge = $('#unreadBadge');
+  badge.textContent = count;
+  badge.classList.toggle('hide', count <= 0);
+  document.title = count > 0 ? `(${count}) رسائل المنصة` : 'رسائل المنصة';
+  try{
+    if('setAppBadge' in navigator){
+      if(count > 0) navigator.setAppBadge(count);
+      else navigator.clearAppBadge();
+    }
+  }catch(e){}
+}
+
+function focusMessage(id){
+  if(currentFilter === 'read'){
+    currentFilter = 'all';
+    syncFilterTabs();
+    renderMessages();
+  }
+  const el = document.getElementById('msg-' + id);
+  if(!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el.classList.add('highlight');
+  setTimeout(() => el.classList.remove('highlight'), 2400);
+}
+
+function syncFilterTabs(){
+  ['all','unread','read'].forEach(k => {
+    $('#tab-' + k).classList.toggle('on', currentFilter === k);
+  });
+}
+
+function renderMessages(){
+  const total = Messages.length;
+  const unread = Messages.filter(m => !m.read).length;
+  const read = total - unread;
+
+  $('#tab-all').textContent = `الكل (${total})`;
+  $('#tab-unread').textContent = `غير مقروءة (${unread})`;
+  $('#tab-read').textContent = `مقروءة (${read})`;
+  $('#markAllBtn').classList.toggle('hide', unread === 0);
+  updateUnreadBadge(unread);
+
+  const q = $('#searchInput').value.trim().toLowerCase();
+  const list = Messages.filter(m => {
+    if(currentFilter === 'unread' && m.read) return false;
+    if(currentFilter === 'read' && !m.read) return false;
+    if(q && !String(m.text || '').toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  if(!list.length){
+    const emptyText = q
+      ? 'لا توجد رسائل مطابقة لبحثك.'
+      : currentFilter === 'unread'
+        ? 'كل الرسائل مقروءة حالياً.'
+        : 'لا توجد رسائل واردة بعد.';
+    $('#mList').innerHTML = `<div class="card small" style="text-align:center;padding:34px 16px">${emptyText}</div>`;
+    return;
+  }
+
+  $('#mList').innerHTML = list.map(m => {
+    const ms = getMs(m.createdAt);
+    const rel = formatRelative(ms);
+    const exact = formatExact(ms);
+    return `<article class="msg-card ${m.read ? '' : 'unread'}" id="msg-${esc(m.id)}">
+      <div class="msg-head">
+        <span class="badge ${m.read ? '' : 'new'}">${m.read ? 'مقروءة' : 'جديد'}</span>
+        <span class="msg-time" title="${esc(exact)}">${esc(rel)}${exact && exact !== rel ? ' · ' + esc(exact) : ''}</span>
+      </div>
+      <div class="msg-text">${esc(m.text)}</div>
+      <div class="msg-actions">
+        <button type="button" class="${m.read ? 'sm' : 'ok-btn sm'}" data-action="toggle-read" data-id="${esc(m.id)}" data-read="${m.read ? '1' : '0'}">${IC.check}${m.read ? 'تحديد كغير مقروءة' : 'تمت القراءة'}</button>
+        <button type="button" class="sm" data-action="copy" data-id="${esc(m.id)}">${IC.copy}نسخ</button>
+        <button type="button" class="danger sm" data-action="del" data-id="${esc(m.id)}">${IC.trash}حذف</button>
+      </div>
+    </article>`;
+  }).join('');
+}
+
+/* ============ 4) المزامنة اللحظية مع Firestore ============ */
+function stopMessagesListener(){
+  if(unsubMessages){ unsubMessages(); unsubMessages = null; }
+  hasInitialSnapshot = false;
+  knownIds.clear();
+  Messages = [];
+  updateUnreadBadge(0);
+}
+
+function startMessagesListener(){
+  stopMessagesListener();
+  $('#mList').innerHTML = `<div class="card small" style="text-align:center;padding:28px 16px">جاري تحميل الرسائل...</div>`;
+
+  unsubMessages = db.collection('feedback_messages')
+    .orderBy('createdAt', 'desc')
+    .onSnapshot(snap => {
+      const newlyAddedUnread = [];
+      snap.docChanges().forEach(change => {
+        if(change.type === 'added'){
+          const id = change.doc.id;
+          const data = change.doc.data() || {};
+          if(hasInitialSnapshot && !knownIds.has(id) && !data.read){
+            newlyAddedUnread.push({ id, ...data });
+          }
+          knownIds.add(id);
+        } else if(change.type === 'removed'){
+          knownIds.delete(change.doc.id);
+        }
+      });
+
+      Messages = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      hasInitialSnapshot = true;
+      renderMessages();
+
+      if(newlyAddedUnread.length === 1){
+        const m = newlyAddedUnread[0];
+        triggerAlert('رسالة تحسين جديدة', m.text || '', m.id);
+      } else if(newlyAddedUnread.length > 1){
+        const latest = newlyAddedUnread[0];
+        playChime();
+        if(navigator.vibrate) try{ navigator.vibrate([140, 60, 180]); }catch(e){}
+        showInAppBanner(`وصلت ${newlyAddedUnread.length} رسائل جديدة`, makePreview(latest.text, 95), latest.id);
+        newlyAddedUnread.slice(0, 3).forEach(m => {
+          sendSystemNotification('رسالة تحسين جديدة', makePreview(m.text, 95), m.id);
+        });
+      }
+    }, err => {
+      console.error('Messages listener:', err);
+      $('#mList').innerHTML = `<div class="card"><div class="err">تعذر قراءة الرسائل: تأكد من تحديث قواعد أمان Firestore لمجموعة feedback_messages ومن اتصالك بالإنترنت.</div></div>`;
+    });
+}
+
+/* ============ 5) أحداث الأزرار والنوافذ ============ */
+['all','unread','read'].forEach(k => {
+  $('#tab-' + k).onclick = () => {
+    currentFilter = k;
+    syncFilterTabs();
+    renderMessages();
+  };
+});
+$('#searchInput').oninput = renderMessages;
+
+$('#markAllBtn').onclick = async () => {
+  const unread = Messages.filter(m => !m.read);
+  if(!unread.length) return;
+  const btn = $('#markAllBtn');
+  btn.disabled = true;
+  try{
+    for(let i = 0; i < unread.length; i += 450){
+      const batch = db.batch();
+      unread.slice(i, i + 450).forEach(m => {
+        batch.update(db.collection('feedback_messages').doc(m.id), { read: true });
+      });
+      await batch.commit();
+    }
+    showToast('تم تحديد جميع الرسائل كمقروءة');
+  }catch(e){
+    showToast('تعذر التحديث: ' + e.message, 3000);
+  }finally{
+    btn.disabled = false;
+  }
+};
+
+function copyText(text){
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(() => showToast('تم نسخ الرسالة')).catch(() => fallbackCopy(text));
+  } else fallbackCopy(text);
+}
+function fallbackCopy(text){
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try{ document.execCommand('copy'); showToast('تم نسخ الرسالة'); }catch(e){ showToast('تعذر النسخ'); }
+  document.body.removeChild(ta);
+}
+
+function lockScroll(){
+  lockedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+  document.body.style.setProperty('--scroll-lock-y', lockedScrollY ? `-${lockedScrollY}px` : '0px');
+  document.documentElement.classList.add('modal-open');
+  document.body.classList.add('modal-open');
+}
+function unlockScroll(){
+  document.documentElement.classList.remove('modal-open');
+  document.body.classList.remove('modal-open');
+  document.body.style.removeProperty('--scroll-lock-y');
+  window.scrollTo(0, lockedScrollY);
+}
+
+$('#mList').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-action]');
+  if(!btn) return;
+  const id = btn.dataset.id;
+  const act = btn.dataset.action;
+  const msg = Messages.find(m => m.id === id);
+  if(!msg) return;
+
+  if(act === 'toggle-read'){
+    btn.disabled = true;
+    try{
+      await db.collection('feedback_messages').doc(id).update({ read: btn.dataset.read !== '1' });
+    }catch(err){
+      showToast('تعذر التحديث: ' + err.message, 3000);
+    }finally{
+      btn.disabled = false;
+    }
+  } else if(act === 'copy'){
+    copyText(msg.text || '');
+  } else if(act === 'del'){
+    pendingDeleteId = id;
+    $('#modal').classList.add('open');
+    lockScroll();
+  }
+});
+
+function closeDeleteModal(){
+  pendingDeleteId = null;
+  $('#modal').classList.remove('open');
+  unlockScroll();
+}
+$('#modalNo').onclick = closeDeleteModal;
+$('#modalOk').onclick = async () => {
+  if(!pendingDeleteId) return;
+  const id = pendingDeleteId;
+  closeDeleteModal();
+  try{
+    await db.collection('feedback_messages').doc(id).delete();
+    showToast('تم حذف الرسالة');
+  }catch(e){
+    showToast('تعذر الحذف: ' + e.message, 3000);
+  }
+};
+
+/* ============ 6) الدخول والثيم والتشغيل ============ */
+$('#loginBtn').onclick = async () => {
+  ensureAudio();
+  const u = $('#inUser').value.trim();
+  const p = $('#inPass').value;
+  const email = toAdminEmail(u);
+  const btn = $('#loginBtn');
+  $('#authErr').textContent = '';
+  if(email !== ADMIN_EMAIL){
+    $('#authErr').textContent = 'هذا الحساب لا يملك صلاحية المدير';
+    return;
+  }
+  btn.disabled = true;
+  try{
+    await auth.signInWithEmailAndPassword(email, p);
+  }catch(e){
+    $('#authErr').textContent = e.code === 'auth/network-request-failed'
+      ? 'تحقق من اتصالك بالإنترنت'
+      : 'المعرف أو كلمة السر غير صحيحة';
+  }finally{
+    btn.disabled = false;
+  }
+};
+$('#inPass').onkeydown = e => { if(e.key === 'Enter') $('#loginBtn').click(); };
+$('#logoutBtn').onclick = () => auth.signOut();
+
+function setTheme(t){
+  document.documentElement.dataset.theme = t;
+  $('#themeBtn').innerHTML = t === 'dark' ? IC.moon : IC.sun;
+  const mc = document.querySelector('meta[name="theme-color"]');
+  if(mc) mc.setAttribute('content', t === 'dark' ? '#0a1628' : '#eaf1f7');
+  try{ localStorage.setItem('bio_theme', t); }catch(e){}
+}
+$('#themeBtn').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+
+$('#logoutBtn').innerHTML = IC.out;
+$('#notifAv').innerHTML = IC.bell;
+$('#notifCloseBtn').innerHTML = IC.x;
+updateSoundBtn();
+setTheme((() => { try{ return localStorage.getItem('bio_theme'); }catch(e){} })() || 'dark');
+
+/* تحديث الوقت النسبي تلقائياً كل دقيقة */
+setInterval(() => {
+  if(Messages.length && !$('#app').classList.contains('hide')) renderMessages();
+}, 60000);
+
+auth.onAuthStateChanged(async user => {
+  $('#loader').classList.add('hide');
+  if(user && user.email === ADMIN_EMAIL){
+    $('#auth').classList.add('hide');
+    $('#app').classList.remove('hide');
+    updateNotifUI();
+    startMessagesListener();
+  } else {
+    stopMessagesListener();
+    if(user) await auth.signOut();
+    $('#app').classList.add('hide');
+    $('#auth').classList.remove('hide');
+  }
+});
+
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if(e.data && e.data.type === 'OPEN_MESSAGE' && e.data.msgId){
+      focusMessage(e.data.msgId);
+    }
+  });
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(err => console.error('SW:', err));
+  });
+}
+</script>
+</body>
+</html>
