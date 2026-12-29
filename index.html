@@ -18,6 +18,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <script>try{var t=localStorage.getItem('bio_theme');if(t){document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#0a1628':'#eaf1f7');}}catch(e){}</script>
+<script>if(location.protocol.startsWith('http')&&location.pathname.endsWith('/index.html'))history.replaceState(history.state,'',location.pathname.replace(/index\.html$/,'')+location.search+location.hash);</script>
 <style>
 .spinner {
   display: block;
@@ -655,10 +656,17 @@ button.danger .btn-count {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 }
+
+/* محاذاة نص السؤال والخيارات لليسار بالاتجاه الإنكليزي */
+.question-text {
+  direction: ltr;
+  text-align: left;
+}
 .opt {
   display: block;
   width: 100%;
-  text-align: right;
+  direction: ltr;
+  text-align: left;
   margin: 8px 0;
   padding: 12px 14px;
   background: var(--card2);
@@ -673,6 +681,11 @@ button.danger .btn-count {
   border-radius: 12px;
   background: var(--card2);
   border-right: 4px solid var(--ac);
+}
+.exp-text {
+  margin-top: 6px;
+  unicode-bidi: plaintext;
+  text-align: start;
 }
 .hide { display: none !important; }
 .err { color: var(--bad); }
@@ -1787,9 +1800,9 @@ function showQ(){
   if(Q.i >= Q.list.length) return endRound();
   saveActiveQuiz();
   const q = Q.list[Q.i], t = qType(q);
-  let b = head() + `<h3 class="question-text" style="margin:14px 0;font-weight:600;line-height:1.6">${esc(q.q)}</h3>`;
-  if(t === 'mcq' && Array.isArray(q.options)) b += q.options.map((o, n) => `<button type="button" class="opt" data-action="ans-mcq" data-idx="${n}">${esc(o)}</button>`).join('');
-  if(t === 'tf') b += `<button type="button" class="opt" data-action="ans-tf" data-val="true">صح</button><button type="button" class="opt" data-action="ans-tf" data-val="false">خطأ</button>`;
+  let b = head() + `<h3 class="question-text" dir="ltr" style="margin:14px 0;font-weight:600;line-height:1.6">${esc(q.q)}</h3>`;
+  if(t === 'mcq' && Array.isArray(q.options)) b += q.options.map((o, n) => `<button type="button" class="opt" dir="ltr" data-action="ans-mcq" data-idx="${n}">${esc(o)}</button>`).join('');
+  if(t === 'tf') b += `<button type="button" class="opt" dir="ltr" data-action="ans-tf" data-val="true">True</button><button type="button" class="opt" dir="ltr" data-action="ans-tf" data-val="false">False</button>`;
   $('#quizBox').innerHTML = b + '<div id="fb"></div>';
   $('#quizBox').scrollTop = 0;
 }
@@ -1815,7 +1828,7 @@ function answer(a){
   });
   record(ok);
   const showExp = q.exp && !(t === 'tf' && ok);
-  $('#fb').innerHTML = `<div class="exp"><b>${ok ? IC.check + 'إجابة صحيحة' : IC.x + 'إجابة خاطئة'}</b>${showExp ? '<br>' + esc(q.exp) : ''}</div><button type="button" class="pri" style="width:100%;margin-top:12px" data-action="next-q">التالي</button>`;
+  $('#fb').innerHTML = `<div class="exp"><b>${ok ? IC.check + 'إجابة صحيحة' : IC.x + 'إجابة خاطئة'}</b>${showExp ? `<div class="exp-text" dir="auto">${esc(q.exp)}</div>` : ''}</div><button type="button" class="pri" style="width:100%;margin-top:12px" data-action="next-q">التالي</button>`;
 }
 
 function endRound(){
