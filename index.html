@@ -919,7 +919,11 @@ const loaded = {
   lectures: State.lectures.length > 0,
   questions: State.questions.length > 0
 };
+const syncErrors = { lectures: '', questions: '' };
 let syncErr = '';
+function refreshSyncErr(){
+  syncErr = syncErrors.lectures || syncErrors.questions || '';
+}
 
 const DataService = {
   getSubjects(){ return SUBJECTS; },
@@ -957,9 +961,10 @@ const DataService = {
         .filter(q => q.subjectId === subjectId && q.side === side)
         .map(q => q.id)
     );
-    const orphanPrefix = `${subjectId}-${side[0]}`;
+    const escRe = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const orphanRe = new RegExp(`^${escRe(subjectId)}-${escRe(side[0])}\\d+(?:-|$)`);
     Object.keys(State.answers).forEach(k => {
-      if(!activeQids.has(k) && k.startsWith(orphanPrefix)) targetQids.add(k);
+      if(!activeQids.has(k) && orphanRe.test(k)) targetQids.add(k);
     });
     if(!targetQids.size) return;
     targetQids.forEach(id => delete State.answers[id]);
@@ -970,15 +975,17 @@ const DataService = {
 };
 
 function startCloudSync(){
-  const handleErr = (e) => {
-    console.error('Firestore sync:', e);
+  const makeErrHandler = (key) => (e) => {
+    console.error(`Firestore sync (${key}):`, e);
     if(e && e.code === 'permission-denied'){
-      syncErr = 'تعذر قراءة المواد والأسئلة: تأكد من تحديث قواعد أمان Firestore للسماح بالقراءة العامة.';
+      syncErrors[key] = 'تعذر قراءة المواد والأسئلة: تأكد من تحديث قواعد أمان Firestore للسماح بالقراءة العامة.';
     } else if(!State.lectures.length && !State.questions.length){
-      syncErr = 'تعذر الاتصال بالمنصة حالياً، تحقق من اتصالك بالإنترنت.';
+      syncErrors[key] = 'تعذر الاتصال بالمنصة حالياً، تحقق من اتصالك بالإنترنت.';
+    } else {
+      syncErrors[key] = '';
     }
-    loaded.lectures = true;
-    loaded.questions = true;
+    refreshSyncErr();
+    loaded[key] = true;
     render();
     tryRestoreDynamicState();
   };
@@ -987,19 +994,21 @@ function startCloudSync(){
     State.lectures = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     lsSet(KEYS.lectures, State.lectures);
     loaded.lectures = true;
-    syncErr = '';
+    syncErrors.lectures = '';
+    refreshSyncErr();
     render();
     tryRestoreDynamicState();
-  }, handleErr);
+  }, makeErrHandler('lectures'));
 
   db.collection('questions').onSnapshot(snap => {
     State.questions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     lsSet(KEYS.questions, State.questions);
     loaded.questions = true;
-    syncErr = '';
+    syncErrors.questions = '';
+    refreshSyncErr();
     render();
     tryRestoreDynamicState();
-  }, handleErr);
+  }, makeErrHandler('questions'));
 }
 
 /* ============ 4) العرض والحسابات ============ */
@@ -1820,7 +1829,7 @@ function record(ok){
 
 function answer(a){
   const q = Q.list[Q.i], t = qType(q), ok = a === q.answer;
-  document.querySelectorAll('.opt').forEach((el, n) => {
+  $('#quizBox').querySelectorAll('.opt').forEach((el, n) => {
     el.disabled = true;
     const v = t === 'mcq' ? n : (n === 0);
     if(v === q.answer) el.classList.add('right');
