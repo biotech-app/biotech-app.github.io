@@ -1,12 +1,8 @@
-const CACHE_NAME = 'biotech-pwa-v25';
+const CACHE_NAME = 'biotech-pwa-v26';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './admin.html',
-  './messages.html',
   './manifest.json',
-  './manifest-admin.json',
-  './manifest-messages.json',
   './icon-192.png',
   './icon-512.png'
 ];
@@ -56,17 +52,21 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = event.notification.data || {};
-  const targetUrl = new URL(data.url || './messages.html', self.registration.scope).href;
+  const targetUrl = new URL(data.url || './messages.html', self.registration.scope);
+  if (data.msgId) targetUrl.searchParams.set('msgId', String(data.msgId));
 
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
-        if (client.url.includes('messages.html')) {
-          if (data.msgId) client.postMessage({ type: 'OPEN_MESSAGE', msgId: data.msgId });
-          if ('focus' in client) return client.focus();
-        }
+        try {
+          const clientUrl = new URL(client.url);
+          if (clientUrl.origin === self.location.origin && clientUrl.pathname.endsWith('/messages.html')) {
+            if (data.msgId) client.postMessage({ type: 'OPEN_MESSAGE', msgId: data.msgId });
+            if ('focus' in client) return client.focus();
+          }
+        } catch (e) {}
       }
-      if (clients.openWindow) return clients.openWindow(targetUrl);
+      if (clients.openWindow) return clients.openWindow(targetUrl.href);
     })
   );
 });
