@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-theme="dark">
+<html lang="ar" dir="rtl" data-theme="light">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,7 +9,7 @@
 <link rel="shortcut icon" type="image/png" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="manifest" href="./manifest.json">
-<meta name="theme-color" content="#0a1628">
+<meta name="theme-color" content="#eaf1f7">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -792,7 +792,7 @@ button:focus-visible, .subject-card:focus-visible {
       <h3 style="font-weight:600">تحسين الموقع</h3>
       <button type="button" class="icon-btn" id="fbCloseBtn" aria-label="إغلاق"></button>
     </div>
-    <p class="small" style="margin:10px 0 12px;line-height:1.65">اعط فكرتك لتحسين الموقع. (الرسالة ترسل الى صاحب الموقع بشكل مجهول)</p>
+   <p class="small" style="margin:10px 0 12px;line-height:1.65;color:var(--bad);font-weight:700">اعط فكرتك لتحسين الموقع. (الرسالة ترسل الى صاحب الموقع بشكل مجهول)</p>
     <textarea id="fbText" class="fb-textarea" maxlength="1000" placeholder="اكتب فكرتك، ميزة تتمنى إضافتها، أو أي مشكلة واجهتك أثناء استخدام الموقع (مثل: خطأ في سؤال، اقتراح تصميم، فكرة جديدة)..."></textarea>
     <div class="fb-meta">
       <span id="fbErr" class="err"></span>
@@ -1976,7 +1976,7 @@ function setTheme(t){
 }
 $('#themeBtn').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 
-setTheme(lsGetRaw(KEYS.theme, 'dark') || 'dark');
+setTheme(lsGetRaw(KEYS.theme, 'light') || 'light');
 render();
 initHistory();
 tryRestoreDynamicState();
