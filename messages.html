@@ -435,7 +435,7 @@ input:focus { outline: none; border-color: var(--ac); }
           <button type="button" class="ok-btn sm hide" id="installBtn">تثبيت التطبيق</button>
         </div>
       </div>
-      <p class="small" id="notifHint">تصلك الإشعارات مع الصوت ومعاينة جزء من الرسالة فوراً طالما التطبيق مفتوح أو يعمل بالخلفية.</p>
+      <p class="small" id="notifHint">تصلك الإشعارات الفورية مع الصوت ومعاينة جزء من الرسالة طالما التطبيق مفتوح (وقد تصل بالخلفية لفترة قصيرة قبل تجميد النظام لها، ولا تصل إذا أُغلق التطبيق بالكامل).</p>
     </div>
 
     <!-- التصفية والبحث -->
@@ -529,6 +529,20 @@ let bannerTimer = null;
 let bannerMsgId = '';
 let toastTimer = null;
 let deferredInstallPrompt = null;
+let pendingFocusMsgId = (() => {
+  try { return new URLSearchParams(window.location.search).get('msgId') || ''; }
+  catch(e) { return ''; }
+})();
+
+function clearMsgIdFromUrl(){
+  try {
+    const url = new URL(window.location.href);
+    if(url.searchParams.has('msgId')){
+      url.searchParams.delete('msgId');
+      history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+    }
+  } catch(e) {}
+}
 
 /* ============ 2) الصوت والإشعارات الفورية ============ */
 function ensureAudio(){
@@ -656,7 +670,7 @@ function updateNotifUI(){
     dot.className = 'status-dot on';
     txt.textContent = soundOn ? 'الإشعارات والصوت مفعّلان' : 'الإشعارات مفعّلة (الصوت مكتوم)';
     btn.classList.add('hide');
-    hint.textContent = 'تصلك الإشعارات الفورية مع معاينة جزء من الرسالة طالما التطبيق مفتوح أو يعمل بالخلفية.';
+    hint.textContent = 'تصلك الإشعارات الفورية مع الصوت ومعاينة جزء من الرسالة طالما التطبيق مفتوح (وقد تصل بالخلفية لفترة قصيرة قبل تجميد النظام لها، ولا تصل إذا أُغلق التطبيق بالكامل).';
   } else if(p === 'denied'){
     dot.className = 'status-dot off';
     txt.textContent = 'الإشعارات محظورة من المتصفح';
@@ -666,7 +680,7 @@ function updateNotifUI(){
     dot.className = 'status-dot warn';
     txt.textContent = 'اضغط لتفعيل الإشعارات والصوت';
     btn.classList.remove('hide');
-    hint.textContent = 'بعد التفعيل سيصلك صوت وإشعار بمعاينة جزء من كل رسالة جديدة فوراً.';
+    hint.textContent = 'بعد التفعيل سيصلك صوت وإشعار بمعاينة جزء من كل رسالة جديدة طالما التطبيق مفتوح (وقد تصل بالخلفية لفترة قصيرة قبل تجميد النظام لها، ولا تصل إذا أُغلق التطبيق بالكامل).';
   }
 }
 
@@ -780,11 +794,23 @@ function updateUnreadBadge(count){
 }
 
 function focusMessage(id){
-  if(currentFilter === 'read'){
+  if(!id) return;
+  const target = Messages.find(m => m.id === id);
+  if(!target) return;
+
+  let needsRender = false;
+  const q = $('#searchInput').value.trim().toLowerCase();
+  if(q && !String(target.text || '').toLowerCase().includes(q)){
+    $('#searchInput').value = '';
+    needsRender = true;
+  }
+  if((currentFilter === 'read' && !target.read) || (currentFilter === 'unread' && target.read)){
     currentFilter = 'all';
     syncFilterTabs();
-    renderMessages();
+    needsRender = true;
   }
+  if(needsRender) renderMessages();
+
   const el = document.getElementById('msg-' + id);
   if(!el) return;
   el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -861,6 +887,7 @@ function startMessagesListener(){
 
   unsubMessages = db.collection('feedback_messages')
     .orderBy('createdAt', 'desc')
+    .limit(100)
     .onSnapshot(snap => {
       const newlyAddedUnread = [];
       snap.docChanges().forEach(change => {
@@ -879,6 +906,13 @@ function startMessagesListener(){
       Messages = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       hasInitialSnapshot = true;
       renderMessages();
+
+      if(pendingFocusMsgId){
+        const targetId = pendingFocusMsgId;
+        pendingFocusMsgId = '';
+        clearMsgIdFromUrl();
+        focusMessage(targetId);
+      }
 
       if(newlyAddedUnread.length === 1){
         const m = newlyAddedUnread[0];
@@ -1066,7 +1100,8 @@ auth.onAuthStateChanged(async user => {
 if('serviceWorker' in navigator){
   navigator.serviceWorker.addEventListener('message', (e) => {
     if(e.data && e.data.type === 'OPEN_MESSAGE' && e.data.msgId){
-      focusMessage(e.data.msgId);
+      if(hasInitialSnapshot) focusMessage(e.data.msgId);
+      else pendingFocusMsgId = e.data.msgId;
     }
   });
   window.addEventListener('load', () => {
