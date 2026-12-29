@@ -1,10 +1,10 @@
 {
   "id": "./admin.html",
   "name": "إدارة منصة التقانة الأحيائية",
-  "short_name": "لوحة المدير", 
-  "description": "لوحة التحكم وإدارة المحاضرات والأسئلة والطلاب",
+  "short_name": "لوحة المدير",
+  "description": "لوحة التحكم وإدارة المحاضرات والأسئلة",
   "start_url": "./admin.html",
-  "scope": "./",
+  "scope": "./admin.html",
   "display": "standalone",
   "background_color": "#0a1628",
   "theme_color": "#0a1628",
@@ -14,13 +14,13 @@
       "src": "./icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }
